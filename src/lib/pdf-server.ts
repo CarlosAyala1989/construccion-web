@@ -11,20 +11,20 @@ import type { ContrasenaCandidata } from "@/lib/document-access";
 
 const execFileAsync = promisify(execFile);
 const GHOSTSCRIPT_BIN = process.env.GHOSTSCRIPT_BIN || "gs";
-const PDF_RENDER_SCALE = Number(process.env.PDF_RENDER_SCALE || "1.5");
-const PDF_RENDER_MAX_PAGES = Number(process.env.PDF_RENDER_MAX_PAGES || "60");
-const GHOSTSCRIPT_TIMEOUT_MS = 120_000;
-const GHOSTSCRIPT_MAX_BUFFER_BYTES = 1024 * 1024;
-const PDF_ENCRYPTION_REVISION = 3;
-const PDF_ENCRYPTION_KEY_LENGTH_BITS = 128;
-const PDF_OUTPUT_COMPATIBILITY_LEVEL = "1.4";
-const PDF_VIEW_COMPATIBILITY_LEVEL = "1.7";
-const PDF_READ_ONLY_PERMISSIONS = -4;
-const FIRST_PDF_PAGE_NUMBER = 1;
-const INVALID_PDF_PASSWORD_CODE = 1;
-const REQUIRED_PDF_PASSWORD_CODE = 2;
-const HTTP_INTERNAL_SERVER_ERROR = 500;
-const HTTP_UNPROCESSABLE_ENTITY = 422;
+const ESCALA_RENDERIZADO_PDF = Number(process.env.ESCALA_RENDERIZADO_PDF || "1.5");
+const MAXIMO_PAGINAS_RENDERIZADO_PDF = Number(process.env.MAXIMO_PAGINAS_RENDERIZADO_PDF || "60");
+const TIEMPO_ESPERA_GHOSTSCRIPT_MS = 120_000;
+const MAXIMO_BUFFER_GHOSTSCRIPT_BYTES = 1024 * 1024;
+const REVISION_CIFRADO_PDF = 3;
+const LONGITUD_CLAVE_CIFRADO_PDF_BITS = 128;
+const NIVEL_COMPATIBILIDAD_SALIDA_PDF = "1.4";
+const NIVEL_COMPATIBILIDAD_VISTA_PDF = "1.7";
+const PERMISOS_SOLO_LECTURA_PDF = -4;
+const PRIMER_NUMERO_PAGINA_PDF = 1;
+const CODIGO_CONTRASENA_PDF_INVALIDA = 1;
+const CODIGO_CONTRASENA_PDF_REQUERIDA = 2;
+const HTTP_ERROR_INTERNO_SERVIDOR = 500;
+const HTTP_ENTIDAD_NO_PROCESABLE = 422;
 const STANDARD_FONT_DATA_URL = path.join(process.cwd(), "node_modules", "pdfjs-dist", "standard_fonts", path.sep);
 const CMAP_URL = path.join(process.cwd(), "node_modules", "pdfjs-dist", "cmaps", path.sep);
 
@@ -60,7 +60,7 @@ export class ErrorProcesamientoPdf extends Error {
 // RF-18 — Devuelve el código HTTP asociado al error de procesamiento PDF.
 export function obtenerEstadoErrorProcesamientoPdf(
   error: unknown,
-  fallbackStatus = HTTP_INTERNAL_SERVER_ERROR
+  fallbackStatus = HTTP_ERROR_INTERNO_SERVIDOR
 ) {
   return error instanceof ErrorProcesamientoPdf ? error.status : fallbackStatus;
 }
@@ -76,13 +76,13 @@ export async function descifrarPdfParaVisualizacion(
     const inputPath = path.join(tempDir, `${randomUUID()}.pdf`);
     await writeFile(inputPath, pdfBuffer);
 
-    const noPasswordResult = await tryRewritePdf(inputPath, tempDir, null);
+    const noPasswordResult = await intentarReescribirPdf(inputPath, tempDir, null);
     if (noPasswordResult) {
       return { buffer: noPasswordResult, matched: null };
     }
 
     for (const candidate of candidates) {
-      const rewritten = await tryRewritePdf(inputPath, tempDir, candidate.password);
+      const rewritten = await intentarReescribirPdf(inputPath, tempDir, candidate.password);
       if (rewritten) {
         return { buffer: rewritten, matched: candidate };
       }
@@ -99,13 +99,13 @@ export async function renderizarImagenesPdfParaVisualizacion(
   pdfBuffer: Buffer,
   candidates: ContrasenaCandidata[]
 ): Promise<ResultadoRenderizadoImagenesPdf> {
-  const noPasswordPages = await tryRenderPdfToImages(pdfBuffer, null);
+  const noPasswordPages = await intentarRenderizarPdfAImagenes(pdfBuffer, null);
   if (noPasswordPages) {
     return { pages: noPasswordPages, matched: null };
   }
 
   for (const candidate of candidates) {
-    const pages = await tryRenderPdfToImages(pdfBuffer, candidate.password);
+    const pages = await intentarRenderizarPdfAImagenes(pdfBuffer, candidate.password);
     if (pages) {
       return { pages, matched: candidate };
     }
@@ -137,17 +137,17 @@ export async function cifrarPdfParaAlmacenamiento(pdfBuffer: Buffer, password: s
         "-dBATCH",
         "-dSAFER",
         "-sDEVICE=pdfwrite",
-        `-dCompatibilityLevel=${PDF_OUTPUT_COMPATIBILITY_LEVEL}`,
+        `-dCompatibilityLevel=${NIVEL_COMPATIBILIDAD_SALIDA_PDF}`,
         "-dPDFSETTINGS=/prepress",
-        `-dEncryptionR=${PDF_ENCRYPTION_REVISION}`,
-        `-dKeyLength=${PDF_ENCRYPTION_KEY_LENGTH_BITS}`,
-        `-dPermissions=${PDF_READ_ONLY_PERMISSIONS}`,
+        `-dEncryptionR=${REVISION_CIFRADO_PDF}`,
+        `-dKeyLength=${LONGITUD_CLAVE_CIFRADO_PDF_BITS}`,
+        `-dPermissions=${PERMISOS_SOLO_LECTURA_PDF}`,
         `-sOwnerPassword=${password}`,
         `-sUserPassword=${password}`,
         `-sOutputFile=${outputPath}`,
         inputPath,
       ],
-      { timeout: GHOSTSCRIPT_TIMEOUT_MS, maxBuffer: GHOSTSCRIPT_MAX_BUFFER_BYTES }
+      { timeout: TIEMPO_ESPERA_GHOSTSCRIPT_MS, maxBuffer: MAXIMO_BUFFER_GHOSTSCRIPT_BYTES }
     );
 
     return readFile(outputPath);
@@ -173,12 +173,12 @@ export async function comprimirPdfParaAlmacenamiento(pdfBuffer: Buffer) {
         "-dBATCH",
         "-dSAFER",
         "-sDEVICE=pdfwrite",
-        `-dCompatibilityLevel=${PDF_OUTPUT_COMPATIBILITY_LEVEL}`,
+        `-dCompatibilityLevel=${NIVEL_COMPATIBILIDAD_SALIDA_PDF}`,
         "-dPDFSETTINGS=/ebook",
         `-sOutputFile=${outputPath}`,
         inputPath,
       ],
-      { timeout: GHOSTSCRIPT_TIMEOUT_MS, maxBuffer: GHOSTSCRIPT_MAX_BUFFER_BYTES }
+      { timeout: TIEMPO_ESPERA_GHOSTSCRIPT_MS, maxBuffer: MAXIMO_BUFFER_GHOSTSCRIPT_BYTES }
     );
 
     const compressed = await readFile(outputPath);
@@ -196,7 +196,7 @@ export async function comprimirPdfParaAlmacenamiento(pdfBuffer: Buffer) {
 }
 
 // RF-18 — Devuelve null cuando Ghostscript no puede abrir el PDF con esa clave.
-async function tryRewritePdf(inputPath: string, tempDir: string, password: string | null) {
+async function intentarReescribirPdf(inputPath: string, tempDir: string, password: string | null) {
   const outputPath = path.join(tempDir, `${randomUUID()}.pdf`);
   const args = [
     "-q",
@@ -204,7 +204,7 @@ async function tryRewritePdf(inputPath: string, tempDir: string, password: strin
     "-dBATCH",
     "-dSAFER",
     "-sDEVICE=pdfwrite",
-    `-dCompatibilityLevel=${PDF_VIEW_COMPATIBILITY_LEVEL}`,
+    `-dCompatibilityLevel=${NIVEL_COMPATIBILIDAD_VISTA_PDF}`,
     `-sOutputFile=${outputPath}`,
   ];
 
@@ -213,8 +213,8 @@ async function tryRewritePdf(inputPath: string, tempDir: string, password: strin
 
   try {
     await execFileAsync(GHOSTSCRIPT_BIN, args, {
-      timeout: GHOSTSCRIPT_TIMEOUT_MS,
-      maxBuffer: GHOSTSCRIPT_MAX_BUFFER_BYTES,
+      timeout: TIEMPO_ESPERA_GHOSTSCRIPT_MS,
+      maxBuffer: MAXIMO_BUFFER_GHOSTSCRIPT_BYTES,
     });
     return await readFile(outputPath);
   } catch (error) {
@@ -224,7 +224,7 @@ async function tryRewritePdf(inputPath: string, tempDir: string, password: strin
 }
 
 // RF-18 — Renderiza todas las páginas dentro del límite y convierte errores a un resultado controlado.
-async function tryRenderPdfToImages(pdfBuffer: Buffer, password: string | null) {
+async function intentarRenderizarPdfAImagenes(pdfBuffer: Buffer, password: string | null) {
   try {
     const { createCanvas, DOMMatrix, ImageData, Path2D } = await import("@napi-rs/canvas");
     const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
@@ -245,9 +245,9 @@ async function tryRenderPdfToImages(pdfBuffer: Buffer, password: string | null) 
     const pdf = await loadingTask.promise;
 
     try {
-      if (pdf.numPages > PDF_RENDER_MAX_PAGES) {
+      if (pdf.numPages > MAXIMO_PAGINAS_RENDERIZADO_PDF) {
         throw new ErrorProcesamientoPdf(
-          `El PDF tiene ${pdf.numPages} páginas. El visor web admite hasta ${PDF_RENDER_MAX_PAGES}.`,
+          `El PDF tiene ${pdf.numPages} páginas. El visor web admite hasta ${MAXIMO_PAGINAS_RENDERIZADO_PDF}.`,
           413,
           "pdf_too_many_pages"
         );
@@ -256,12 +256,12 @@ async function tryRenderPdfToImages(pdfBuffer: Buffer, password: string | null) 
       const pages = [];
 
       for (
-        let pageNumber = FIRST_PDF_PAGE_NUMBER;
+        let pageNumber = PRIMER_NUMERO_PAGINA_PDF;
         pageNumber <= pdf.numPages;
         pageNumber += 1
       ) {
         const page = await pdf.getPage(pageNumber);
-        const viewport = page.getViewport({ scale: PDF_RENDER_SCALE });
+        const viewport = page.getViewport({ scale: ESCALA_RENDERIZADO_PDF });
         const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
         const canvasContext = canvas.getContext("2d");
 
@@ -282,13 +282,13 @@ async function tryRenderPdfToImages(pdfBuffer: Buffer, password: string | null) 
       await loadingTask.destroy();
     }
   } catch (error) {
-    if (isPdfPasswordError(error)) return null;
+    if (esErrorContrasenaPdf(error)) return null;
     if (error instanceof ErrorProcesamientoPdf) throw error;
 
     throw new ErrorProcesamientoPdf(
       "No se pudo renderizar el PDF en el servidor. Revisa que el archivo no esté corrupto " +
         "o use un cifrado no compatible.",
-      HTTP_UNPROCESSABLE_ENTITY,
+      HTTP_ENTIDAD_NO_PROCESABLE,
       "pdf_render_failed",
       error
     );
@@ -296,11 +296,11 @@ async function tryRenderPdfToImages(pdfBuffer: Buffer, password: string | null) 
 }
 
 // RF-18 — Reconoce exclusivamente errores de contraseña del lector PDF.
-function isPdfPasswordError(error: unknown) {
+function esErrorContrasenaPdf(error: unknown) {
   return (
     error instanceof Error &&
     error.name === "PasswordException" &&
     "code" in error &&
-    (error.code === INVALID_PDF_PASSWORD_CODE || error.code === REQUIRED_PDF_PASSWORD_CODE)
+    (error.code === CODIGO_CONTRASENA_PDF_INVALIDA || error.code === CODIGO_CONTRASENA_PDF_REQUERIDA)
   );
 }

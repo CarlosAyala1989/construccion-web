@@ -3,14 +3,14 @@
  */
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
-import { getGoogleCredentials, readGoogleError } from "@/lib/google-drive";
+import { opcionesAutenticacion } from "@/lib/auth";
+import { obtenerCredencialesGoogle, leerErrorGoogle } from "@/lib/google-drive";
 
 export const runtime = "nodejs";
 
 // POST /api/drive/token — Intercambia un código de autorización por un token de renovación.
 export async function POST(request: Request) {
-  const session = await getServerSession(authOptions);
+  const session = await getServerSession(opcionesAutenticacion);
 
   if (!session || session.user?.role !== "ADMIN") {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
 
     const body = await request.json();
     const { code, redirectUri } = body;
-    const credentials = await getGoogleCredentials();
+    const credentials = await obtenerCredencialesGoogle();
     const requestOrigin = request.headers.get("origin") || new URL(request.url).origin;
     const tokenRedirectUri = typeof redirectUri === "string" && redirectUri.trim()
       ? redirectUri.trim()
@@ -58,7 +58,7 @@ export async function POST(request: Request) {
     });
 
     if (!tokenRes.ok) {
-      const err = await readGoogleError(tokenRes);
+      const err = await leerErrorGoogle(tokenRes);
       return NextResponse.json(
         { error: err.error_description || err.message || "Error al obtener tokens" },
         { status: tokenRes.status }

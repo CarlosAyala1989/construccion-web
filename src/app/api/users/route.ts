@@ -7,19 +7,19 @@ import bcrypt from "bcrypt";
 import { prisma } from "@/lib/prisma";
 import { obtenerSesionAdministrador, respuestaAdministradorNoAutorizado } from "@/lib/admin-session";
 import {
-  ACCESS_ROLE_WEB_VIEWER,
-  DOCUMENT_ACCESS_PASSWORD_SCOPED,
+  ROL_ACCESO_VISOR_WEB,
+  ACCESO_DOCUMENTOS_POR_CONTRASENA,
   reemplazarPermisosContrasenaUsuario,
 } from "@/lib/document-access";
 import {
-  AUDIT_ACTION_USER_CREATED,
-  AUDIT_STATUS_SUCCESS,
-  BCRYPT_SALT_ROUNDS,
-  DEFAULT_USER_ROLE,
+  ACCION_AUDITORIA_USUARIO_CREADO,
+  ESTADO_AUDITORIA_EXITO,
+  RONDAS_SAL_BCRYPT,
+  ROL_USUARIO_PREDETERMINADO,
   interpretarSolicitudCrearUsuario,
 } from "@/lib/user-creation";
 
-function sanitizeUser<T extends { password: string; twoFactorSecret: string | null }>(user: T) {
+function sanitizarUsuario<T extends { password: string; twoFactorSecret: string | null }>(user: T) {
   const safeEntries = Object.entries(user).filter(
     ([field]) => field !== "password" && field !== "twoFactorSecret",
   );
@@ -28,7 +28,7 @@ function sanitizeUser<T extends { password: string; twoFactorSecret: string | nu
 }
 
 /** Gestiona espacio de trabajo ids durante la interacción con users. */
-async function validateWorkspaceIds(workspaceIds: string[]) {
+async function validarIdsEspaciosTrabajo(workspaceIds: string[]) {
   if (workspaceIds.length === 0) return true;
 
   const existingWorkspaces = await prisma.workspace.count({
@@ -53,7 +53,7 @@ export async function GET() {
     orderBy: { createdAt: "desc" },
   });
 
-  return NextResponse.json(users.map(sanitizeUser));
+  return NextResponse.json(users.map(sanitizarUsuario));
 }
 
 /**
@@ -92,7 +92,7 @@ export async function POST(request: Request) {
 
     const [existingUser, validWorkspaces] = await Promise.all([
       prisma.user.findUnique({ where: { email } }),
-      validateWorkspaceIds(workspaceIds),
+      validarIdsEspaciosTrabajo(workspaceIds),
     ]);
 
     if (existingUser) {
@@ -103,14 +103,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Uno o más espacios de trabajo no existen." }, { status: 400 });
     }
 
-    const hashedPassword = await bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
+    const hashedPassword = await bcrypt.hash(password, RONDAS_SAL_BCRYPT);
 
     const newUser = await prisma.user.create({
       data: {
         name,
         email,
         password: hashedPassword,
-        role: DEFAULT_USER_ROLE,
+        role: ROL_USUARIO_PREDETERMINADO,
         accessRole,
         documentAccessMode,
         workspaces: {
@@ -123,7 +123,7 @@ export async function POST(request: Request) {
       },
     });
 
-    if (accessRole === ACCESS_ROLE_WEB_VIEWER && documentAccessMode === DOCUMENT_ACCESS_PASSWORD_SCOPED) {
+    if (accessRole === ROL_ACCESO_VISOR_WEB && documentAccessMode === ACCESO_DOCUMENTOS_POR_CONTRASENA) {
       await reemplazarPermisosContrasenaUsuario(newUser.id, workspaceIds, passwordGrantKeys);
     }
 
@@ -139,13 +139,13 @@ export async function POST(request: Request) {
       data: {
         userId: session.user.id,
         userName: session.user.name || "Admin",
-        action: AUDIT_ACTION_USER_CREATED,
-        details: `Empleado creado: ${name} (${email}), Rol: ${DEFAULT_USER_ROLE}, Tipo: ${accessRole}, Espacios: ${workspaceIds.length}, Visor: ${documentAccessMode}`,
-        status: AUDIT_STATUS_SUCCESS,
+        action: ACCION_AUDITORIA_USUARIO_CREADO,
+        details: `Empleado creado: ${name} (${email}), Rol: ${ROL_USUARIO_PREDETERMINADO}, Tipo: ${accessRole}, Espacios: ${workspaceIds.length}, Visor: ${documentAccessMode}`,
+        status: ESTADO_AUDITORIA_EXITO,
       },
     });
 
-    return NextResponse.json(sanitizeUser(userWithGrants || newUser), { status: 201 });
+    return NextResponse.json(sanitizarUsuario(userWithGrants || newUser), { status: 201 });
   } catch (error) {
     console.error("[RF-01] Error al crear usuario", {
       actorUserId: session.user.id,

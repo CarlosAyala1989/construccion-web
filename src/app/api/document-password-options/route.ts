@@ -3,12 +3,12 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
+import { opcionesAutenticacion } from "@/lib/auth";
 import { obtenerOpcionesContrasenaEspacios } from "@/lib/document-access";
 
 /** Atiende GET de document-password-options y devuelve la respuesta HTTP correspondiente. */
 export async function GET(request: NextRequest) {
-  const session = await getServerSession(authOptions);
+  const session = await getServerSession(opcionesAutenticacion);
 
   if (!session || session.user?.role !== "ADMIN") {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });

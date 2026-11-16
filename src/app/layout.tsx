@@ -13,8 +13,8 @@ export const metadata: Metadata = {
   description: "Gestión segura de documentos, accesos y trazabilidad.",
 };
 
-/** Renderiza RootLayout y coordina su funcionamiento en la interfaz. */
-export default function RootLayout({
+/** Renderiza DisposicionRaiz y coordina su funcionamiento en la interfaz. */
+export default function DisposicionRaiz({
   children,
 }: Readonly<{
   children: React.ReactNode;

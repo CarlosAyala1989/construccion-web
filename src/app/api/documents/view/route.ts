@@ -3,16 +3,16 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
+import { opcionesAutenticacion } from "@/lib/auth";
 import {
-  DOCUMENT_ACCESS_GLOBAL,
+  ACCESO_DOCUMENTOS_GLOBAL,
   obtenerContrasenasCandidatasUsuario,
   obtenerEspacioTrabajoAutorizado,
   obtenerUsuarioActivoSolicitud,
   puedeUsarDocumentosWeb,
 } from "@/lib/document-access";
 import { leerPdfLocal, obtenerProveedorEspacioTrabajo } from "@/lib/document-storage";
-import { DRIVE_SHA256_PROPERTY, downloadDriveFile, getDriveAccessToken, getDriveFileMetadata, getGoogleDriveErrorStatus, isDriveItemWithinFolder, verifyDriveFileSha256 } from "@/lib/google-drive";
+import { DRIVE_SHA256_PROPERTY, descargarArchivoDrive, obtenerTokenAccesoDrive, obtenerMetadatosArchivoDrive, obtenerEstadoErrorGoogleDrive, estaElementoDriveEnCarpeta, verificarSha256ArchivoDrive } from "@/lib/google-drive";
 import { obtenerEstadoErrorProcesamientoPdf, renderizarImagenesPdfParaVisualizacion } from "@/lib/pdf-server";
 import { prisma } from "@/lib/prisma";
 
@@ -20,7 +20,7 @@ export const runtime = "nodejs";
 
 // RF-18
 export async function GET(request: NextRequest) {
-  const session = await getServerSession(authOptions);
+  const session = await getServerSession(opcionesAutenticacion);
 
   if (!session?.user?.id) {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });
@@ -49,9 +49,9 @@ export async function GET(request: NextRequest) {
     let encryptedPdf: Buffer;
 
     if (provider === "GOOGLE_DRIVE") {
-      const accessToken = await getDriveAccessToken(workspace.cloudRefreshToken || "");
-      const metadata = await getDriveFileMetadata(fileId, accessToken);
-      const allowed = await isDriveItemWithinFolder(
+      const accessToken = await obtenerTokenAccesoDrive(workspace.cloudRefreshToken || "");
+      const metadata = await obtenerMetadatosArchivoDrive(fileId, accessToken);
+      const allowed = await estaElementoDriveEnCarpeta(
         fileId,
         workspace.cloudFolderId || "",
         accessToken,
@@ -62,8 +62,8 @@ export async function GET(request: NextRequest) {
       }
 
       fileName = metadata.name;
-      encryptedPdf = await downloadDriveFile(fileId, accessToken);
-      verifyDriveFileSha256(encryptedPdf, metadata.appProperties?.[DRIVE_SHA256_PROPERTY]);
+      encryptedPdf = await descargarArchivoDrive(fileId, accessToken);
+      verificarSha256ArchivoDrive(encryptedPdf, metadata.appProperties?.[DRIVE_SHA256_PROPERTY]);
     } else if (provider === "LOCAL") {
       const localFile = await leerPdfLocal(workspace, fileId);
       fileName = localFile.name;
@@ -76,7 +76,7 @@ export async function GET(request: NextRequest) {
     }
 
     const candidates = await obtenerContrasenasCandidatasUsuario(user, workspace);
-    if (user.role !== "ADMIN" && user.documentAccessMode !== DOCUMENT_ACCESS_GLOBAL && candidates.length === 0) {
+    if (user.role !== "ADMIN" && user.documentAccessMode !== ACCESO_DOCUMENTOS_GLOBAL && candidates.length === 0) {
       return NextResponse.json({ error: "No tienes contraseñas autorizadas para este espacio." }, { status: 403 });
     }
 
@@ -141,7 +141,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(
       { error: errorMessage || "Error al visualizar documento" },
-      { status: getGoogleDriveErrorStatus(error, obtenerEstadoErrorProcesamientoPdf(error)) }
+      { status: obtenerEstadoErrorGoogleDrive(error, obtenerEstadoErrorProcesamientoPdf(error)) }
     );
   }
 }

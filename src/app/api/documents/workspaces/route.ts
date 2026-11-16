@@ -3,13 +3,13 @@
  */
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
+import { opcionesAutenticacion } from "@/lib/auth";
 import { obtenerEspaciosTrabajoAccesibles, obtenerUsuarioActivoSolicitud, puedeUsarDocumentosWeb } from "@/lib/document-access";
 import { obtenerProveedorEspacioTrabajo } from "@/lib/document-storage";
 
 // RF-18
 export async function GET() {
-  const session = await getServerSession(authOptions);
+  const session = await getServerSession(opcionesAutenticacion);
 
   if (!session?.user?.id) {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });

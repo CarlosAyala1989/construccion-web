@@ -3,16 +3,16 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
+import { opcionesAutenticacion } from "@/lib/auth";
 import { obtenerEspacioTrabajoAutorizado, obtenerUsuarioActivoSolicitud, puedeUsarDocumentosWeb } from "@/lib/document-access";
 import { listarCarpetaLocal, obtenerProveedorEspacioTrabajo } from "@/lib/document-storage";
-import { DRIVE_FOLDER_MIME_TYPE, getDriveAccessToken, getDriveFileMetadata, getGoogleDriveErrorStatus, isDriveItemWithinFolder, listDriveFolder } from "@/lib/google-drive";
+import { DRIVE_FOLDER_MIME_TYPE, obtenerTokenAccesoDrive, obtenerMetadatosArchivoDrive, obtenerEstadoErrorGoogleDrive, estaElementoDriveEnCarpeta, listarCarpetaDrive } from "@/lib/google-drive";
 
 export const runtime = "nodejs";
 
 // RF-18
 export async function GET(request: NextRequest) {
-  const session = await getServerSession(authOptions);
+  const session = await getServerSession(opcionesAutenticacion);
 
   if (!session?.user?.id) {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });
@@ -38,22 +38,22 @@ export async function GET(request: NextRequest) {
     const provider = obtenerProveedorEspacioTrabajo(workspace);
 
     if (provider === "GOOGLE_DRIVE") {
-      const accessToken = await getDriveAccessToken(workspace.cloudRefreshToken || "");
+      const accessToken = await obtenerTokenAccesoDrive(workspace.cloudRefreshToken || "");
       const rootFolderId = workspace.cloudFolderId || "";
       const folderId = requestedFolderId || rootFolderId;
-      const allowed = await isDriveItemWithinFolder(folderId, rootFolderId, accessToken);
+      const allowed = await estaElementoDriveEnCarpeta(folderId, rootFolderId, accessToken);
       if (!allowed) {
         return NextResponse.json({ error: "Carpeta fuera del espacio autorizado" }, { status: 403 });
       }
 
       const folderMetadata = folderId === rootFolderId
         ? null
-        : await getDriveFileMetadata(folderId, accessToken);
+        : await obtenerMetadatosArchivoDrive(folderId, accessToken);
       if (folderMetadata && folderMetadata.mimeType !== DRIVE_FOLDER_MIME_TYPE) {
         return NextResponse.json({ error: "La ruta solicitada no es una carpeta" }, { status: 400 });
       }
 
-      const items = await listDriveFolder(folderId, accessToken);
+      const items = await listarCarpetaDrive(folderId, accessToken);
       const folders = items.filter(item => item.mimeType === DRIVE_FOLDER_MIME_TYPE);
       const files = items.filter(item => item.mimeType === "application/pdf");
 
@@ -84,7 +84,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Error al listar documentos" },
-      { status: getGoogleDriveErrorStatus(error) }
+      { status: obtenerEstadoErrorGoogleDrive(error) }
     );
   }
 }

@@ -4,11 +4,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
+import { opcionesAutenticacion } from "@/lib/auth";
 
 // GET /api/nomenclatures — Enumera todos los campos de nomenclatura.
 export async function GET() {
-  const session = await getServerSession(authOptions);
+  const session = await getServerSession(opcionesAutenticacion);
 
   if (!session || session.user?.role !== "ADMIN") {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
@@ -23,7 +23,7 @@ export async function GET() {
 
 // POST /api/nomenclatures — Crea un campo de nomenclatura.
 export async function POST(request: Request) {
-  const session = await getServerSession(authOptions);
+  const session = await getServerSession(opcionesAutenticacion);
 
   if (!session || session.user?.role !== "ADMIN") {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
 
 // DELETE /api/nomenclatures — Elimina un campo de nomenclatura por ID (mediante parámetro de consulta).
 export async function DELETE(request: Request) {
-  const session = await getServerSession(authOptions);
+  const session = await getServerSession(opcionesAutenticacion);
 
   if (!session || session.user?.role !== "ADMIN") {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });

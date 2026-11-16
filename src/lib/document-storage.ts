@@ -47,11 +47,11 @@ export async function listarPdfLocales(workspace: Pick<Workspace, "cloudPath" | 
 
 // RF-18
 export async function listarCarpetaLocal(workspace: Pick<Workspace, "cloudPath" | "name">, folderId = "") {
-  const rootDirectory = getLocalDocumentDirectory(workspace);
+  const rootDirectory = obtenerDirectorioDocumentosLocal(workspace);
   await mkdir(rootDirectory, { recursive: true });
 
-  const relativeDirectory = folderId ? decodeLocalPathId(folderId) : "";
-  const directory = await resolveLocalPath(rootDirectory, relativeDirectory);
+  const relativeDirectory = folderId ? decodificarIdRutaLocal(folderId) : "";
+  const directory = await resolverRutaLocal(rootDirectory, relativeDirectory);
   const directoryInfo = await stat(directory);
   if (!directoryInfo.isDirectory()) {
     throw new Error("La carpeta solicitada no es válida.");
@@ -68,7 +68,7 @@ export async function listarCarpetaLocal(workspace: Pick<Workspace, "cloudPath" 
     if (entry.isDirectory()) {
       const info = await stat(entryPath);
       folders.push({
-        id: encodeLocalPathId(relativePath),
+        id: codificarIdRutaLocal(relativePath),
         name: entry.name,
         provider: "LOCAL",
         modifiedTime: info.mtime.toISOString(),
@@ -79,7 +79,7 @@ export async function listarCarpetaLocal(workspace: Pick<Workspace, "cloudPath" 
     if (entry.isFile() && entry.name.toLowerCase().endsWith(".pdf")) {
       const info = await stat(entryPath);
       files.push({
-        id: encodeLocalPathId(relativePath),
+        id: codificarIdRutaLocal(relativePath),
         name: entry.name,
         provider: "LOCAL",
         size: String(info.size),
@@ -104,11 +104,11 @@ export async function listarCarpetaLocal(workspace: Pick<Workspace, "cloudPath" 
 
 // RF-18
 export async function leerPdfLocal(workspace: Pick<Workspace, "cloudPath" | "name">, fileId: string) {
-  const relativePath = decodeLocalPathId(fileId);
+  const relativePath = decodificarIdRutaLocal(fileId);
   if (!relativePath.toLowerCase().endsWith(".pdf")) throw new Error("Documento inválido.");
 
-  const directory = getLocalDocumentDirectory(workspace);
-  const filePath = await resolveLocalPath(directory, relativePath);
+  const directory = obtenerDirectorioDocumentosLocal(workspace);
+  const filePath = await resolverRutaLocal(directory, relativePath);
 
   return {
     name: path.basename(relativePath),
@@ -118,17 +118,17 @@ export async function leerPdfLocal(workspace: Pick<Workspace, "cloudPath" | "nam
 
 /** Gestiona local PDF dentro de documento almacenamiento. */
 export async function escribirPdfLocal(workspace: Pick<Workspace, "cloudPath" | "name">, fileName: string, buffer: Buffer, folderId = "") {
-  const rootDirectory = getLocalDocumentDirectory(workspace);
+  const rootDirectory = obtenerDirectorioDocumentosLocal(workspace);
   await mkdir(rootDirectory, { recursive: true });
-  const relativeDirectory = folderId ? decodeLocalPathId(folderId) : "";
-  const directory = await resolveLocalPath(rootDirectory, relativeDirectory);
+  const relativeDirectory = folderId ? decodificarIdRutaLocal(folderId) : "";
+  const directory = await resolverRutaLocal(rootDirectory, relativeDirectory);
 
   const safeName = sanitizarNombreArchivoPdf(fileName);
-  const targetPath = await preventLocalCollision(directory, safeName);
+  const targetPath = await evitarColisionLocal(directory, safeName);
   await writeFile(targetPath, buffer);
 
   return {
-    id: encodeLocalPathId(path.join(relativeDirectory, path.basename(targetPath))),
+    id: codificarIdRutaLocal(path.join(relativeDirectory, path.basename(targetPath))),
     name: path.basename(targetPath),
   };
 }
@@ -141,26 +141,26 @@ export function sanitizarNombreArchivoPdf(fileName: string) {
 }
 
 /** Obtiene local documento directory dentro de documento almacenamiento. */
-function getLocalDocumentDirectory(workspace: Pick<Workspace, "cloudPath" | "name">) {
+function obtenerDirectorioDocumentosLocal(workspace: Pick<Workspace, "cloudPath" | "name">) {
   const basePath = workspace.cloudPath.replace(/^LOCAL:\s*/, "").trim();
   const expandedBasePath = basePath.startsWith("~") ? path.join(os.homedir(), basePath.slice(1)) : basePath;
   return path.join(expandedBasePath, workspace.name);
 }
 
 /** Gestiona local ruta id dentro de documento almacenamiento. */
-function encodeLocalPathId(relativePath: string) {
+function codificarIdRutaLocal(relativePath: string) {
   return Buffer.from(relativePath, "utf8").toString("base64url");
 }
 
 /** Gestiona local ruta id dentro de documento almacenamiento. */
-function decodeLocalPathId(itemId: string) {
+function decodificarIdRutaLocal(itemId: string) {
   const relativePath = Buffer.from(itemId, "base64url").toString("utf8");
   if (!relativePath || path.isAbsolute(relativePath)) throw new Error("Identificador de ruta inválido.");
   return relativePath;
 }
 
 /** Resuelve local ruta dentro de documento almacenamiento. */
-async function resolveLocalPath(rootDirectory: string, relativePath: string) {
+async function resolverRutaLocal(rootDirectory: string, relativePath: string) {
   const resolvedRoot = await realpath(rootDirectory);
   const candidatePath = path.resolve(resolvedRoot, relativePath);
   const resolvedCandidate = await realpath(candidatePath);
@@ -173,13 +173,13 @@ async function resolveLocalPath(rootDirectory: string, relativePath: string) {
 }
 
 // RF-14
-async function preventLocalCollision(directory: string, fileName: string) {
+async function evitarColisionLocal(directory: string, fileName: string) {
   const extension = path.extname(fileName);
   const baseName = path.basename(fileName, extension);
   let candidate = path.join(directory, fileName);
   let version = 2;
 
-  while (await exists(candidate)) {
+  while (await existeRuta(candidate)) {
     candidate = path.join(directory, `${baseName}_v${version}${extension}`);
     version += 1;
   }
@@ -187,8 +187,8 @@ async function preventLocalCollision(directory: string, fileName: string) {
   return candidate;
 }
 
-/** Gestiona exists dentro de documento almacenamiento. */
-async function exists(filePath: string) {
+/** Gestiona existeRuta dentro de documento almacenamiento. */
+async function existeRuta(filePath: string) {
   try {
     await stat(filePath);
     return true;

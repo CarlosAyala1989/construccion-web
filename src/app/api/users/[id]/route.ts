@@ -6,10 +6,10 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { obtenerSesionAdministrador, respuestaAdministradorNoAutorizado } from "@/lib/admin-session";
 import {
-  ACCESS_ROLE_DESKTOP_SCANNER,
-  ACCESS_ROLE_WEB_VIEWER,
-  DOCUMENT_ACCESS_GLOBAL,
-  DOCUMENT_ACCESS_PASSWORD_SCOPED,
+  ROL_ACCESO_ESCANER_ESCRITORIO,
+  ROL_ACCESO_VISOR_WEB,
+  ACCESO_DOCUMENTOS_GLOBAL,
+  ACCESO_DOCUMENTOS_POR_CONTRASENA,
   reemplazarPermisosContrasenaUsuario,
 } from "@/lib/document-access";
 import {
@@ -18,8 +18,8 @@ import {
   interpretarSolicitudEstadoCuenta,
 } from "@/lib/user-status";
 
-/** Contrato de datos para UserUpdateRequest en esta ruta. */
-type UserUpdateRequest = {
+/** Contrato de datos para SolicitudActualizacionUsuario en esta ruta. */
+type SolicitudActualizacionUsuario = {
   isActive?: boolean;
   name?: string;
   email?: string;
@@ -48,7 +48,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
     return NextResponse.json({ error: "El cuerpo de la solicitud no es válido." }, { status: 400 });
   }
 
-  const data = requestBody as UserUpdateRequest;
+  const data = requestBody as SolicitudActualizacionUsuario;
 
   try {
     if (Object.prototype.hasOwnProperty.call(data, "isActive")) {
@@ -83,11 +83,11 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
     if (role !== undefined) userUpdateData.role = role;
     if (accessRole !== undefined) {
       userUpdateData.accessRole =
-        accessRole === ACCESS_ROLE_WEB_VIEWER ? ACCESS_ROLE_WEB_VIEWER : ACCESS_ROLE_DESKTOP_SCANNER;
+        accessRole === ROL_ACCESO_VISOR_WEB ? ROL_ACCESO_VISOR_WEB : ROL_ACCESO_ESCANER_ESCRITORIO;
     }
     if (documentAccessMode !== undefined) {
       userUpdateData.documentAccessMode =
-        documentAccessMode === DOCUMENT_ACCESS_GLOBAL ? DOCUMENT_ACCESS_GLOBAL : DOCUMENT_ACCESS_PASSWORD_SCOPED;
+        documentAccessMode === ACCESO_DOCUMENTOS_GLOBAL ? ACCESO_DOCUMENTOS_GLOBAL : ACCESO_DOCUMENTOS_POR_CONTRASENA;
     }
     if (workspaceIds !== undefined) {
       userUpdateData.workspaces = {
@@ -124,7 +124,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
       const nextAccessRole = updatedUser.accessRole;
       const nextAccessMode = updatedUser.documentAccessMode;
 
-      if (nextAccessRole !== ACCESS_ROLE_WEB_VIEWER || nextAccessMode === DOCUMENT_ACCESS_GLOBAL) {
+      if (nextAccessRole !== ROL_ACCESO_VISOR_WEB || nextAccessMode === ACCESO_DOCUMENTOS_GLOBAL) {
         await reemplazarPermisosContrasenaUsuario(userId, nextWorkspaceIds, []);
       } else if (passwordGrantKeys !== undefined) {
         await reemplazarPermisosContrasenaUsuario(userId, nextWorkspaceIds, passwordGrantKeys);

@@ -6,12 +6,12 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
-export const AUDIT_ACTION_USER_DEACTIVATED = "USER_DEACTIVATED";
-export const AUDIT_ACTION_USER_REACTIVATED = "USER_REACTIVATED";
-export const AUDIT_STATUS_SUCCESS = "SUCCESS";
-export const PROTECTED_ADMIN_ROLE = "ADMIN";
+export const ACCION_AUDITORIA_USUARIO_DESACTIVADO = "USER_DEACTIVATED";
+export const ACCION_AUDITORIA_USUARIO_REACTIVADO = "USER_REACTIVATED";
+export const ESTADO_AUDITORIA_EXITO = "SUCCESS";
+export const ROL_ADMINISTRADOR_PROTEGIDO = "ADMIN";
 
-export const ACCOUNT_STATUS_USER_SELECT = {
+export const SELECCION_USUARIO_ESTADO_CUENTA = {
   id: true,
   name: true,
   email: true,
@@ -21,7 +21,7 @@ export const ACCOUNT_STATUS_USER_SELECT = {
 
 /** Define los datos de cuenta estado usuario. */
 export type UsuarioEstadoCuenta = Prisma.UserGetPayload<{
-  select: typeof ACCOUNT_STATUS_USER_SELECT;
+  select: typeof SELECCION_USUARIO_ESTADO_CUENTA;
 }>;
 
 /** Define los datos de cuenta estado payload. */
@@ -96,14 +96,14 @@ export async function cambiarEstadoCuentaUsuario({
   return prisma.$transaction(async transaction => {
     const targetUser = await transaction.user.findUnique({
       where: { id: targetUserId },
-      select: ACCOUNT_STATUS_USER_SELECT,
+      select: SELECCION_USUARIO_ESTADO_CUENTA,
     });
 
     if (!targetUser) {
       throw new ErrorEstadoCuenta("El usuario no existe.", 404);
     }
 
-    if (targetUser.role === PROTECTED_ADMIN_ROLE) {
+    if (targetUser.role === ROL_ADMINISTRADOR_PROTEGIDO) {
       throw new ErrorEstadoCuenta(
         "Las cuentas administradoras no pueden cambiar de estado desde este flujo.",
         400
@@ -121,7 +121,7 @@ export async function cambiarEstadoCuentaUsuario({
     const updatedUser = await transaction.user.update({
       where: { id: targetUserId },
       data: { isActive: requestedIsActive },
-      select: ACCOUNT_STATUS_USER_SELECT,
+      select: SELECCION_USUARIO_ESTADO_CUENTA,
     });
 
     await transaction.auditLog.create({
@@ -130,7 +130,7 @@ export async function cambiarEstadoCuentaUsuario({
         userName: actorUserName || "Admin",
         action: obtenerAccionAuditoriaEstadoCuenta(updatedUser.isActive),
         details: obtenerDetalleAuditoriaEstadoCuenta(updatedUser),
-        status: AUDIT_STATUS_SUCCESS,
+        status: ESTADO_AUDITORIA_EXITO,
       },
     });
 
@@ -144,7 +144,7 @@ export async function cambiarEstadoCuentaUsuario({
 
 /** Obtiene cuenta estado audit action en usuario estado. */
 export function obtenerAccionAuditoriaEstadoCuenta(isActive: boolean) {
-  return isActive ? AUDIT_ACTION_USER_REACTIVATED : AUDIT_ACTION_USER_DEACTIVATED;
+  return isActive ? ACCION_AUDITORIA_USUARIO_REACTIVADO : ACCION_AUDITORIA_USUARIO_DESACTIVADO;
 }
 
 /** Obtiene cuenta estado message en usuario estado. */

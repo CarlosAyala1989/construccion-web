@@ -3,11 +3,11 @@
  */
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
+import { opcionesAutenticacion } from "@/lib/auth";
 
 /** Obtiene la sesión actual cuando pertenece a una cuenta administradora. */
 export async function obtenerSesionAdministrador() {
-  const session = await getServerSession(authOptions);
+  const session = await getServerSession(opcionesAutenticacion);
   return session?.user?.role === "ADMIN" ? session : null;
 }
 

@@ -9,16 +9,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-/** Contrato de datos Workspace utilizado por la pantalla. */
-type Workspace = {
+/** Contrato de datos EspacioTrabajoDocumento utilizado por la pantalla. */
+type EspacioTrabajoDocumento = {
   id: string;
   name: string;
   cloudPath: string;
   provider: "GOOGLE_DRIVE" | "LOCAL" | "UNSUPPORTED";
 };
 
-/** Contrato de datos DocumentFile utilizado por la pantalla. */
-type DocumentFile = {
+/** Contrato de datos ArchivoDocumento utilizado por la pantalla. */
+type ArchivoDocumento = {
   id: string;
   name: string;
   provider: string;
@@ -26,30 +26,30 @@ type DocumentFile = {
   modifiedTime?: string;
 };
 
-/** Contrato de datos DocumentFolder utilizado por la pantalla. */
-type DocumentFolder = {
+/** Contrato de datos CarpetaDocumento utilizado por la pantalla. */
+type CarpetaDocumento = {
   id: string;
   name: string;
   provider: string;
   modifiedTime?: string;
 };
 
-/** Contrato de datos FolderBreadcrumb utilizado por la pantalla. */
-type FolderBreadcrumb = {
+/** Contrato de datos RutaCarpeta utilizado por la pantalla. */
+type RutaCarpeta = {
   id: string;
   name: string;
 };
 
-/** Contrato de datos PasswordOption utilizado por la pantalla. */
-type PasswordOption = {
+/** Contrato de datos OpcionContrasena utilizado por la pantalla. */
+type OpcionContrasena = {
   credentialKey: string;
   label: string;
   sourceType: "DEFAULT" | "POLICY";
   policyType: string | null;
 };
 
-/** Contrato de datos ActivePdf utilizado por la pantalla. */
-type ActivePdf = {
+/** Contrato de datos PdfActivo utilizado por la pantalla. */
+type PdfActivo = {
   name: string;
   pages: Array<{
     pageNumber: number;
@@ -57,20 +57,20 @@ type ActivePdf = {
   }>;
 };
 
-/** Renderiza DocumentsPage y coordina la experiencia de usuario. */
-export default function DocumentsPage() {
+/** Renderiza PaginaDocumentos y coordina la experiencia de usuario. */
+export default function PaginaDocumentos() {
   const { data: session, status } = useSession();
   const router = useRouter();
-  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [workspaces, setWorkspaces] = useState<EspacioTrabajoDocumento[]>([]);
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState("");
   const [currentFolderId, setCurrentFolderId] = useState("");
-  const [breadcrumbs, setBreadcrumbs] = useState<FolderBreadcrumb[]>([]);
-  const [folders, setFolders] = useState<DocumentFolder[]>([]);
-  const [documents, setDocuments] = useState<DocumentFile[]>([]);
-  const [passwordOptions, setPasswordOptions] = useState<PasswordOption[]>([]);
+  const [breadcrumbs, setBreadcrumbs] = useState<RutaCarpeta[]>([]);
+  const [folders, setFolders] = useState<CarpetaDocumento[]>([]);
+  const [documents, setDocuments] = useState<ArchivoDocumento[]>([]);
+  const [passwordOptions, setPasswordOptions] = useState<OpcionContrasena[]>([]);
   const [selectedCredentialKey, setSelectedCredentialKey] = useState("");
   const [uploadFile, setUploadFile] = useState<File | null>(null);
-  const [activePdf, setActivePdf] = useState<ActivePdf | null>(null);
+  const [activePdf, setActivePdf] = useState<PdfActivo | null>(null);
   const [isLoadingWorkspaces, setIsLoadingWorkspaces] = useState(true);
   const [isLoadingDocuments, setIsLoadingDocuments] = useState(false);
   const [isViewing, setIsViewing] = useState(false);
@@ -163,7 +163,7 @@ export default function DocumentsPage() {
   }, [selectedWorkspaceId]);
 
   /** Gestiona open carpeta durante la interacción con explorador de documentos. */
-  const handleOpenFolder = (folder: DocumentFolder) => {
+  const handleOpenFolder = (folder: CarpetaDocumento) => {
     setIsLoadingDocuments(true);
     setCurrentFolderId(folder.id);
     setBreadcrumbs(current => [...current, { id: folder.id, name: folder.name }]);
@@ -185,7 +185,7 @@ export default function DocumentsPage() {
   };
 
   /** Gestiona view durante la interacción con explorador de documentos. */
-  const handleView = async (file: DocumentFile) => {
+  const handleView = async (file: ArchivoDocumento) => {
     if (!selectedWorkspaceId) return;
 
     setIsViewing(true);

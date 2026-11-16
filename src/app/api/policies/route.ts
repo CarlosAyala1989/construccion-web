@@ -4,12 +4,12 @@
 import { NextResponse, NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
+import { opcionesAutenticacion } from "@/lib/auth";
 import type { Prisma } from "@prisma/client";
 
 /** Resuelve la petición HTTP GET de policies y devuelve el resultado o error correspondiente. */
 export async function GET(request: NextRequest) {
-  const session = await getServerSession(authOptions);
+  const session = await getServerSession(opcionesAutenticacion);
   
   if (!session || session.user?.role !== "ADMIN") {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
 
 /** Resuelve la petición HTTP POST de policies y devuelve el resultado o error correspondiente. */
 export async function POST(request: Request) {
-  const session = await getServerSession(authOptions);
+  const session = await getServerSession(opcionesAutenticacion);
   
   if (!session || session.user?.role !== "ADMIN") {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
@@ -74,7 +74,7 @@ export async function POST(request: Request) {
 
 /** Resuelve la petición HTTP DELETE de policies y devuelve el resultado o error correspondiente. */
 export async function DELETE(request: Request) {
-  const session = await getServerSession(authOptions);
+  const session = await getServerSession(opcionesAutenticacion);
   
   if (!session || session.user?.role !== "ADMIN") {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });

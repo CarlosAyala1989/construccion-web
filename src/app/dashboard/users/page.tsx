@@ -6,15 +6,15 @@
 import { useState, useEffect } from "react";
 import Image from "next/image";
 
-/** Contrato de datos Workspace utilizado por la pantalla. */
-type Workspace = {
+/** Contrato de datos EspacioTrabajoUsuario utilizado por la pantalla. */
+type EspacioTrabajoUsuario = {
   id: string;
   name: string;
   cloudPath: string;
 };
 
-/** Contrato de datos PasswordGrant utilizado por la pantalla. */
-type PasswordGrant = {
+/** Contrato de datos PermisoContrasena utilizado por la pantalla. */
+type PermisoContrasena = {
   id: string;
   workspaceId: string;
   credentialKey: string;
@@ -22,8 +22,8 @@ type PasswordGrant = {
   label: string;
 };
 
-/** Contrato de datos PasswordOption utilizado por la pantalla. */
-type PasswordOption = {
+/** Contrato de datos OpcionContrasena utilizado por la pantalla. */
+type OpcionContrasena = {
   credentialKey: string;
   workspaceId: string;
   workspaceName: string;
@@ -32,8 +32,8 @@ type PasswordOption = {
   policyType: string | null;
 };
 
-/** Contrato de datos User utilizado por la pantalla. */
-type User = {
+/** Contrato de datos UsuarioVista utilizado por la pantalla. */
+type UsuarioVista = {
   id: string;
   name: string;
   email: string;
@@ -43,12 +43,12 @@ type User = {
   documentAccessMode: "GLOBAL" | "PASSWORD_SCOPED";
   twoFactorEnabled: boolean;
   twoFactorConfirmedAt: string | null;
-  workspaces: Workspace[];
-  documentPasswordGrants: PasswordGrant[];
+  workspaces: EspacioTrabajoUsuario[];
+  documentPasswordGrants: PermisoContrasena[];
 };
 
-/** Contrato de datos AuthenticatorSetup utilizado por la pantalla. */
-type AuthenticatorSetup = {
+/** Contrato de datos ConfiguracionAutenticador utilizado por la pantalla. */
+type ConfiguracionAutenticador = {
   email: string;
   twoFactorEnabled: boolean;
   secret: string;
@@ -56,10 +56,10 @@ type AuthenticatorSetup = {
   qrCodeDataUrl: string;
 };
 
-/** Renderiza UsersPage y coordina la experiencia de usuario. */
-export default function UsersPage() {
-  const [users, setUsers] = useState<User[]>([]);
-  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+/** Renderiza PaginaUsuarios y coordina la experiencia de usuario. */
+export default function PaginaUsuarios() {
+  const [users, setUsers] = useState<UsuarioVista[]>([]);
+  const [workspaces, setWorkspaces] = useState<EspacioTrabajoUsuario[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   // Estado del formulario.
@@ -70,7 +70,7 @@ export default function UsersPage() {
   const [accessRole, setAccessRole] = useState<"WEB_VIEWER" | "DESKTOP_SCANNER">("DESKTOP_SCANNER");
   const [documentAccessMode, setDocumentAccessMode] = useState<"GLOBAL" | "PASSWORD_SCOPED">("PASSWORD_SCOPED");
   const [passwordGrantKeys, setPasswordGrantKeys] = useState<string[]>([]);
-  const [passwordOptions, setPasswordOptions] = useState<PasswordOption[]>([]);
+  const [passwordOptions, setPasswordOptions] = useState<OpcionContrasena[]>([]);
 
   // Modal para restablecer la contraseña.
   const [resetUserId, setResetUserId] = useState<string | null>(null);
@@ -79,17 +79,17 @@ export default function UsersPage() {
   const [resetMessage, setResetMessage] = useState("");
 
   // Modal de acceso a documentos.
-  const [editingAccessUser, setEditingAccessUser] = useState<User | null>(null);
+  const [editingAccessUser, setEditingAccessUser] = useState<UsuarioVista | null>(null);
   const [editWorkspaceIds, setEditWorkspaceIds] = useState<string[]>([]);
   const [editAccessRole, setEditAccessRole] = useState<"WEB_VIEWER" | "DESKTOP_SCANNER">("DESKTOP_SCANNER");
   const [editAccessMode, setEditAccessMode] = useState<"GLOBAL" | "PASSWORD_SCOPED">("PASSWORD_SCOPED");
   const [editGrantKeys, setEditGrantKeys] = useState<string[]>([]);
-  const [editPasswordOptions, setEditPasswordOptions] = useState<PasswordOption[]>([]);
+  const [editPasswordOptions, setEditPasswordOptions] = useState<OpcionContrasena[]>([]);
   const [isSavingAccess, setIsSavingAccess] = useState(false);
 
   // Modal de Authenticator.
-  const [authenticatorUser, setAuthenticatorUser] = useState<User | null>(null);
-  const [authenticatorSetup, setAuthenticatorSetup] = useState<AuthenticatorSetup | null>(null);
+  const [authenticatorUser, setAuthenticatorUser] = useState<UsuarioVista | null>(null);
+  const [authenticatorSetup, setAuthenticatorSetup] = useState<ConfiguracionAutenticador | null>(null);
   const [authenticatorCode, setAuthenticatorCode] = useState("");
   const [authenticatorMessage, setAuthenticatorMessage] = useState("");
   const [isAuthenticatorLoading, setIsAuthenticatorLoading] = useState(false);
@@ -139,7 +139,7 @@ export default function UsersPage() {
     const res = await fetch(`/api/document-password-options?${params.toString()}`);
     if (!res.ok) return [];
 
-    return res.json() as Promise<PasswordOption[]>;
+    return res.json() as Promise<OpcionContrasena[]>;
   }
 
   // RF-01
@@ -230,7 +230,7 @@ export default function UsersPage() {
   };
 
   /** Abre acceso modal durante la interacción con pantalla users. */
-  const openAccessModal = (user: User) => {
+  const openAccessModal = (user: UsuarioVista) => {
     setEditingAccessUser(user);
     setEditWorkspaceIds(user.workspaces.map(ws => ws.id));
     setEditAccessRole(user.accessRole || "DESKTOP_SCANNER");
@@ -239,7 +239,7 @@ export default function UsersPage() {
   };
 
   // RF-19
-  const openAuthenticatorModal = async (user: User) => {
+  const openAuthenticatorModal = async (user: UsuarioVista) => {
     setAuthenticatorUser(user);
     setAuthenticatorSetup(null);
     setAuthenticatorCode("");
@@ -372,7 +372,7 @@ export default function UsersPage() {
   };
 
   /** Gestiona valid permiso keys durante la interacción con pantalla users. */
-  function keepValidGrantKeys(currentKeys: string[], options: PasswordOption[]) {
+  function keepValidGrantKeys(currentKeys: string[], options: OpcionContrasena[]) {
     const allowedKeys = new Set(options.map(option => option.credentialKey));
     const byWorkspace = new Map(options.map(option => [option.credentialKey, option.workspaceId]));
     const nextKeys = currentKeys.filter(key => allowedKeys.has(key));

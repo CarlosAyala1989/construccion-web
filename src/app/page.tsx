@@ -20,7 +20,7 @@ declare global {
 }
 
 // RF-19
-export default function LoginPage() {
+export default function PaginaInicioSesion() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [totpCode, setTotpCode] = useState("");

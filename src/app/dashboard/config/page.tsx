@@ -5,8 +5,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-/** Contrato de datos Config utilizado por la pantalla. */
-type Config = {
+/** Contrato de datos ConfiguracionVista utilizado por la pantalla. */
+type ConfiguracionVista = {
   id: string;
   compressionEnabled: boolean;
   compressionThresholdMb: number;
@@ -15,8 +15,8 @@ type Config = {
   cloudCredentials?: string | null;
 };
 
-/** Contrato de datos NomenclatureField utilizado por la pantalla. */
-type NomenclatureField = {
+/** Contrato de datos CampoNomenclaturaVista utilizado por la pantalla. */
+type CampoNomenclaturaVista = {
   id: string;
   fieldName: string;
   fieldOrder: number;
@@ -24,10 +24,10 @@ type NomenclatureField = {
   separator: string;
 };
 
-/** Renderiza ConfigPage y coordina la experiencia de usuario. */
-export default function ConfigPage() {
-  const [config, setConfig] = useState<Config | null>(null);
-  const [nomenclatures, setNomenclatures] = useState<NomenclatureField[]>([]);
+/** Renderiza PaginaConfiguracion y coordina la experiencia de usuario. */
+export default function PaginaConfiguracion() {
+  const [config, setConfig] = useState<ConfiguracionVista | null>(null);
+  const [nomenclatures, setNomenclatures] = useState<CampoNomenclaturaVista[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState("");

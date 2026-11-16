@@ -14,15 +14,15 @@ import {
 } from "../src/lib/document-storage";
 
 /** Define los datos de local espacio de trabajo. */
-type LocalWorkspace = {
+type EspacioTrabajoLocal = {
   cloudPath: string;
   name: string;
 };
 
 /** Crea espacio de trabajo fixture en rf14 local archivo colisión. */
-async function createWorkspaceFixture() {
+async function crearEscenarioEspacioTrabajo() {
   const basePath = await mkdtemp(path.join(tmpdir(), "gobernanza-rf14-"));
-  const workspace: LocalWorkspace = {
+  const workspace: EspacioTrabajoLocal = {
     cloudPath: `LOCAL:${basePath}`,
     name: "Pruebas RF-14",
   };
@@ -40,7 +40,7 @@ test("unitaria limpia caracteres no validos y conserva la extension PDF", () => 
 });
 
 test("integracion escribe, lee y lista un documento local", async () => {
-  const fixture = await createWorkspaceFixture();
+  const fixture = await crearEscenarioEspacioTrabajo();
 
   try {
     const content = Buffer.from("contenido del PDF");
@@ -61,7 +61,7 @@ test("integracion escribe, lee y lista un documento local", async () => {
 });
 
 test("funcional agrega el sufijo v2 y mantiene ambos contenidos", async () => {
-  const fixture = await createWorkspaceFixture();
+  const fixture = await crearEscenarioEspacioTrabajo();
 
   try {
     const first = await escribirPdfLocal(fixture.workspace, "contrato.pdf", Buffer.from("original"));
@@ -79,7 +79,7 @@ test("funcional agrega el sufijo v2 y mantiene ambos contenidos", async () => {
 });
 
 test("rendimiento almacena doscientos cincuenta archivos distintos", async () => {
-  const fixture = await createWorkspaceFixture();
+  const fixture = await crearEscenarioEspacioTrabajo();
   const startedAt = performance.now();
 
   try {
@@ -102,7 +102,7 @@ test("rendimiento almacena doscientos cincuenta archivos distintos", async () =>
 });
 
 test("aceptacion preserva las tres versiones con el mismo nombre", async () => {
-  const fixture = await createWorkspaceFixture();
+  const fixture = await crearEscenarioEspacioTrabajo();
 
   try {
     const documents: Array<{ id: string; name: string }> = [];
@@ -127,7 +127,7 @@ test("aceptacion preserva las tres versiones con el mismo nombre", async () => {
 });
 
 test("integracion rechaza una ruta codificada fuera del espacio local", async () => {
-  const fixture = await createWorkspaceFixture();
+  const fixture = await crearEscenarioEspacioTrabajo();
 
   try {
     await mkdir(path.join(fixture.basePath, fixture.workspace.name), { recursive: true });

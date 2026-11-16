@@ -3,14 +3,14 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { prisma } from "@/lib/prisma";
-import { authOptions } from "@/lib/auth";
-import { createAuthenticatorSetup, createTotpSecret, verifyTotpCode } from "@/lib/totp";
+import { opcionesAutenticacion } from "@/lib/auth";
+import { crearConfiguracionAutenticador, crearSecretoTotp, verificarCodigoTotp } from "@/lib/totp";
 
 export const runtime = "nodejs";
 
 /** Gestiona admin sesión en el contexto de users/[id]/authenticator. */
 async function requireAdminSession() {
-  const session = await getServerSession(authOptions);
+  const session = await getServerSession(opcionesAutenticacion);
 
   if (!session || session.user?.role !== "ADMIN") {
     return null;
@@ -44,8 +44,8 @@ export async function POST(_request: Request, props: { params: Promise<{ id: str
       return NextResponse.json({ error: "Usuario no encontrado" }, { status: 404 });
     }
 
-    const secret = user.twoFactorEnabled && user.twoFactorSecret ? user.twoFactorSecret : createTotpSecret();
-    const setup = await createAuthenticatorSetup(user.email, secret);
+    const secret = user.twoFactorEnabled && user.twoFactorSecret ? user.twoFactorSecret : crearSecretoTotp();
+    const setup = await crearConfiguracionAutenticador(user.email, secret);
 
     if (!user.twoFactorEnabled) {
       await prisma.user.update({
@@ -105,7 +105,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
       return NextResponse.json({ error: "Usuario no encontrado" }, { status: 404 });
     }
 
-    const isValidCode = await verifyTotpCode(user.twoFactorSecret, code);
+    const isValidCode = await verificarCodigoTotp(user.twoFactorSecret, code);
 
     if (!isValidCode) {
       return NextResponse.json({ error: "Código Authenticator inválido o vencido." }, { status: 400 });

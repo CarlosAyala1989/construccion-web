@@ -4,12 +4,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
-import { getDriveAccessToken, getGoogleDriveErrorStatus } from "@/lib/google-drive";
+import { opcionesAutenticacion } from "@/lib/auth";
+import { obtenerTokenAccesoDrive, obtenerEstadoErrorGoogleDrive } from "@/lib/google-drive";
 
 /** Procesa GET para workspaces y produce la respuesta HTTP. */
 export async function GET() {
-  const session = await getServerSession(authOptions);
+  const session = await getServerSession(opcionesAutenticacion);
   
   if (!session || session.user?.role !== "ADMIN") {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
@@ -24,7 +24,7 @@ export async function GET() {
 
 /** Procesa POST para workspaces y produce la respuesta HTTP. */
 export async function POST(request: Request) {
-  const session = await getServerSession(authOptions);
+  const session = await getServerSession(opcionesAutenticacion);
   
   if (!session || session.user?.role !== "ADMIN") {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
         );
       }
 
-      await getDriveAccessToken(cloudRefreshToken);
+      await obtenerTokenAccesoDrive(cloudRefreshToken);
     }
 
     const newWorkspace = await prisma.workspace.create({
@@ -71,7 +71,7 @@ export async function POST(request: Request) {
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Error al crear espacio de trabajo" },
-      { status: getGoogleDriveErrorStatus(error) }
+      { status: obtenerEstadoErrorGoogleDrive(error) }
     );
   }
 }

@@ -4,28 +4,28 @@
 // RF-01
 
 import {
-  ACCESS_ROLE_DESKTOP_SCANNER,
-  ACCESS_ROLE_WEB_VIEWER,
-  DOCUMENT_ACCESS_GLOBAL,
-  DOCUMENT_ACCESS_PASSWORD_SCOPED,
+  ROL_ACCESO_ESCANER_ESCRITORIO,
+  ROL_ACCESO_VISOR_WEB,
+  ACCESO_DOCUMENTOS_GLOBAL,
+  ACCESO_DOCUMENTOS_POR_CONTRASENA,
 } from "@/lib/document-access";
 
-export const BCRYPT_SALT_ROUNDS = 10;
-export const MIN_PASSWORD_LENGTH = 6;
-export const DEFAULT_USER_ROLE = "EMPLOYEE";
-export const AUDIT_ACTION_USER_CREATED = "USER_CREATED";
-export const AUDIT_STATUS_SUCCESS = "SUCCESS";
+export const RONDAS_SAL_BCRYPT = 10;
+export const LONGITUD_MINIMA_CONTRASENA = 6;
+export const ROL_USUARIO_PREDETERMINADO = "EMPLOYEE";
+export const ACCION_AUDITORIA_USUARIO_CREADO = "USER_CREATED";
+export const ESTADO_AUDITORIA_EXITO = "SUCCESS";
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PATRON_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Datos internos validados para crear una cuenta de usuario. */
 export type SolicitudCrearUsuario = {
   name: string;
   email: string;
   password: string;
-  accessRole: typeof ACCESS_ROLE_WEB_VIEWER | typeof ACCESS_ROLE_DESKTOP_SCANNER;
+  accessRole: typeof ROL_ACCESO_VISOR_WEB | typeof ROL_ACCESO_ESCANER_ESCRITORIO;
   workspaceIds: string[];
-  documentAccessMode: typeof DOCUMENT_ACCESS_GLOBAL | typeof DOCUMENT_ACCESS_PASSWORD_SCOPED;
+  documentAccessMode: typeof ACCESO_DOCUMENTOS_GLOBAL | typeof ACCESO_DOCUMENTOS_POR_CONTRASENA;
   passwordGrantKeys: string[];
 };
 
@@ -64,18 +64,18 @@ export function interpretarSolicitudCrearUsuario(input: unknown): ResultadoInter
   const password = typeof input.password === "string" ? input.password : "";
 
   if (!name) return { ok: false, error: "El nombre es obligatorio." };
-  if (!EMAIL_PATTERN.test(email)) return { ok: false, error: "El correo electrónico no es válido." };
-  if (password.length < MIN_PASSWORD_LENGTH) {
-    return { ok: false, error: `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.` };
+  if (!PATRON_CORREO.test(email)) return { ok: false, error: "El correo electrónico no es válido." };
+  if (password.length < LONGITUD_MINIMA_CONTRASENA) {
+    return { ok: false, error: `La contraseña debe tener al menos ${LONGITUD_MINIMA_CONTRASENA} caracteres.` };
   }
 
-  const accessRole = input.accessRole ?? ACCESS_ROLE_DESKTOP_SCANNER;
-  if (accessRole !== ACCESS_ROLE_WEB_VIEWER && accessRole !== ACCESS_ROLE_DESKTOP_SCANNER) {
+  const accessRole = input.accessRole ?? ROL_ACCESO_ESCANER_ESCRITORIO;
+  if (accessRole !== ROL_ACCESO_VISOR_WEB && accessRole !== ROL_ACCESO_ESCANER_ESCRITORIO) {
     return { ok: false, error: "El tipo de cuenta no es válido." };
   }
 
-  const documentAccessMode = input.documentAccessMode ?? DOCUMENT_ACCESS_PASSWORD_SCOPED;
-  if (documentAccessMode !== DOCUMENT_ACCESS_GLOBAL && documentAccessMode !== DOCUMENT_ACCESS_PASSWORD_SCOPED) {
+  const documentAccessMode = input.documentAccessMode ?? ACCESO_DOCUMENTOS_POR_CONTRASENA;
+  if (documentAccessMode !== ACCESO_DOCUMENTOS_GLOBAL && documentAccessMode !== ACCESO_DOCUMENTOS_POR_CONTRASENA) {
     return { ok: false, error: "El modo de acceso documental no es válido." };
   }
 

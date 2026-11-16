@@ -2,8 +2,8 @@
 // Conecta NextAuth a los métodos GET y POST para el inicio y control de sesión.
 
 import NextAuth from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { opcionesAutenticacion } from "@/lib/auth";
 
-const handler = NextAuth(authOptions);
+const manejador = NextAuth(opcionesAutenticacion);
 
-export { handler as GET, handler as POST };
+export { manejador as GET, manejador as POST };

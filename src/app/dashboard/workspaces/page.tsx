@@ -8,41 +8,41 @@ import Script from "next/script";
 import ExploradorCarpetasDrive from "@/components/DriveFolderBrowser";
 import { IconoAplicacion } from "@/components/AppIcon";
 
-/** Contrato de datos User utilizado por la pantalla. */
-type User = {
+/** Contrato de datos UsuarioVista utilizado por la pantalla. */
+type UsuarioVista = {
   id: string;
   name: string;
   email: string;
   isActive: boolean;
 };
 
-/** Contrato de datos Workspace utilizado por la pantalla. */
-type Workspace = {
+/** Contrato de datos EspacioTrabajoVista utilizado por la pantalla. */
+type EspacioTrabajoVista = {
   id: string;
   name: string;
   cloudPath: string;
   cloudFolderId?: string | null;
   cloudRefreshToken?: string | null;
   defaultPassword: string;
-  users?: User[];
+  users?: UsuarioVista[];
 };
 
-/** Contrato de datos UserApiItem utilizado por la pantalla. */
-type UserApiItem = User & {
+/** Contrato de datos ElementoApiUsuario utilizado por la pantalla. */
+type ElementoApiUsuario = UsuarioVista & {
   role: string;
-  workspaces?: Array<Pick<Workspace, "id">>;
+  workspaces?: Array<Pick<EspacioTrabajoVista, "id">>;
 };
 
-/** Contrato de datos DriveOauthConfig utilizado por la pantalla. */
-type DriveOauthConfig = {
+/** Contrato de datos ConfiguracionOAuthDrive utilizado por la pantalla. */
+type ConfiguracionOAuthDrive = {
   clientId?: string;
   isConfigured?: boolean;
 };
 
-/** Renderiza WorkspacesPage y coordina la experiencia de usuario. */
-export default function WorkspacesPage() {
-  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
-  const [allUsers, setAllUsers] = useState<User[]>([]);
+/** Renderiza PaginaEspaciosTrabajo y coordina la experiencia de usuario. */
+export default function PaginaEspaciosTrabajo() {
+  const [workspaces, setWorkspaces] = useState<EspacioTrabajoVista[]>([]);
+  const [allUsers, setAllUsers] = useState<UsuarioVista[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [googleClientId, setGoogleClientId] = useState("");
   const [isGoogleOauthConfigured, setIsGoogleOauthConfigured] = useState(false);
@@ -62,17 +62,17 @@ export default function WorkspacesPage() {
 
   // Modal del explorador de Google Drive.
   const [showDriveBrowser, setShowDriveBrowser] = useState(false);
-  const [reconnectingWorkspace, setReconnectingWorkspace] = useState<Workspace | null>(null);
+  const [reconnectingWorkspace, setReconnectingWorkspace] = useState<EspacioTrabajoVista | null>(null);
   const [isReconnectingDrive, setIsReconnectingDrive] = useState(false);
 
   // Estado del modal de asignación.
-  const [editingWorkspace, setEditingWorkspace] = useState<Workspace | null>(null);
+  const [editingWorkspace, setEditingWorkspace] = useState<EspacioTrabajoVista | null>(null);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
 
   /** Consulta espacios de trabajo durante la interacción con pantalla workspaces. */
   const fetchWorkspaces = async () => {
     const res = await fetch("/api/workspaces");
-    const data = await res.json() as Workspace[];
+    const data = await res.json() as EspacioTrabajoVista[];
     setWorkspaces(data);
     setIsLoading(false);
   };
@@ -80,7 +80,7 @@ export default function WorkspacesPage() {
   /** Consulta usuarios durante la interacción con pantalla workspaces. */
   const fetchUsers = async () => {
     const res = await fetch("/api/users");
-    const data = await res.json() as UserApiItem[];
+    const data = await res.json() as ElementoApiUsuario[];
     setAllUsers(data.filter(user => user.role !== "ADMIN"));
   };
 
@@ -89,7 +89,7 @@ export default function WorkspacesPage() {
     const res = await fetch("/api/drive/oauth-config");
     if (!res.ok) return;
 
-    const data = await res.json() as DriveOauthConfig;
+    const data = await res.json() as ConfiguracionOAuthDrive;
     setGoogleClientId(data.clientId || "");
     setIsGoogleOauthConfigured(Boolean(data.isConfigured));
   };
@@ -130,11 +130,11 @@ export default function WorkspacesPage() {
   };
 
   /** Abre assign modal durante la interacción con pantalla workspaces. */
-  const openAssignModal = (workspace: Workspace) => {
+  const openAssignModal = (workspace: EspacioTrabajoVista) => {
     setEditingWorkspace(workspace);
     fetch(`/api/users`)
       .then(res => res.json())
-      .then((data: UserApiItem[]) => {
+      .then((data: ElementoApiUsuario[]) => {
         const assignedUserIds = data
           .filter(user => user.workspaces?.some(ws => ws.id === workspace.id))
           .map(user => user.id);
@@ -223,7 +223,7 @@ export default function WorkspacesPage() {
   };
 
   /** Abre Drive reconnect durante la interacción con pantalla workspaces. */
-  const openDriveReconnect = (workspace: Workspace) => {
+  const openDriveReconnect = (workspace: EspacioTrabajoVista) => {
     setReconnectingWorkspace(workspace);
     setShowDriveBrowser(true);
   };

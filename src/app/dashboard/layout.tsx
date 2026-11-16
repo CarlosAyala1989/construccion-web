@@ -9,7 +9,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
-const navigation = [
+const navegacion = [
   { href: "/dashboard", label: "Resumen", icon: "home" as const },
   { href: "/documents", label: "Documentos", icon: "documents" as const },
   { href: "/dashboard/workspaces", label: "Espacios de trabajo", icon: "workspaces" as const },
@@ -19,7 +19,7 @@ const navigation = [
   { href: "/dashboard/config", label: "Configuración", icon: "settings" as const },
 ];
 
-const titles: Record<string, string> = {
+const titulos: Record<string, string> = {
   "/dashboard": "Resumen",
   "/dashboard/workspaces": "Espacios de trabajo",
   "/dashboard/users": "Usuarios y accesos",
@@ -28,8 +28,8 @@ const titles: Record<string, string> = {
   "/dashboard/config": "Configuración",
 };
 
-/** Gestiona initials durante la interacción con pantalla layout.tsx. */
-function initials(name?: string | null) {
+/** Gestiona obtenerIniciales durante la interacción con pantalla layout.tsx. */
+function obtenerIniciales(name?: string | null) {
   if (!name) return "AD";
   return name
     .split(" ")
@@ -39,13 +39,13 @@ function initials(name?: string | null) {
     .toUpperCase();
 }
 
-/** Renderiza DashboardLayout y coordina la experiencia de usuario. */
-export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+/** Renderiza DisposicionPanel y coordina la experiencia de usuario. */
+export default function DisposicionPanel({ children }: { children: React.ReactNode }) {
   const { data: session, status } = useSession();
   const router = useRouter();
   const pathname = usePathname();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const currentTitle = useMemo(() => titles[pathname] || "Administración", [pathname]);
+  const currentTitle = useMemo(() => titulos[pathname] || "Administración", [pathname]);
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/");
@@ -101,7 +101,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
         <nav className="sidebar-nav">
           <p className="sidebar-nav-label">Gestión</p>
-          {navigation.slice(0, 6).map(item => {
+          {navegacion.slice(0, 6).map(item => {
             const active = item.href === "/dashboard" ? pathname === item.href : pathname.startsWith(item.href);
             return (
               <Link key={item.href} href={item.href} className={`nav-item ${active ? "active" : ""}`} aria-current={active ? "page" : undefined} onClick={() => setIsMenuOpen(false)}>
@@ -111,7 +111,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             );
           })}
           <p className="sidebar-nav-label">Sistema</p>
-          {navigation.slice(6).map(item => {
+          {navegacion.slice(6).map(item => {
             const active = pathname.startsWith(item.href);
             return (
               <Link key={item.href} href={item.href} className={`nav-item ${active ? "active" : ""}`} aria-current={active ? "page" : undefined} onClick={() => setIsMenuOpen(false)}>
@@ -124,7 +124,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
         <div className="sidebar-footer">
           <div className="sidebar-session">
-            <span className="avatar" aria-hidden="true">{initials(session.user?.name)}</span>
+            <span className="avatar" aria-hidden="true">{obtenerIniciales(session.user?.name)}</span>
             <div className="sidebar-session-copy">
               <strong>{session.user?.name || "Administrador"}</strong>
               <span>{session.user?.email || "Sesión activa"}</span>

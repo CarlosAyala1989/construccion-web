@@ -3,7 +3,7 @@
  */
 // RF-19
 
-type RecaptchaVerifyResponse = {
+type RespuestaVerificacionRecaptcha = {
   success: boolean;
   challenge_ts?: string;
   hostname?: string;
@@ -11,7 +11,7 @@ type RecaptchaVerifyResponse = {
 };
 
 /** Define los datos de reCAPTCHA result. */
-type RecaptchaResult = {
+type ResultadoRecaptcha = {
   ok: boolean;
   message?: string;
 };
@@ -19,7 +19,7 @@ type RecaptchaResult = {
 const RECAPTCHA_VERIFY_URL = "https://www.google.com/recaptcha/api/siteverify";
 
 /** Verifica reCAPTCHA token en reCAPTCHA. */
-export async function verifyRecaptchaToken(token: string | undefined | null): Promise<RecaptchaResult> {
+export async function verificarTokenRecaptcha(token: string | undefined | null): Promise<ResultadoRecaptcha> {
   const secretKey = process.env.RECAPTCHA_SECRET_KEY;
 
   if (!secretKey) {
@@ -58,7 +58,7 @@ export async function verifyRecaptchaToken(token: string | undefined | null): Pr
       };
     }
 
-    const data = (await response.json()) as RecaptchaVerifyResponse;
+    const data = (await response.json()) as RespuestaVerificacionRecaptcha;
 
     if (!data.success) {
       return {

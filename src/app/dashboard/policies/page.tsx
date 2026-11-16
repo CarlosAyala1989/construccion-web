@@ -5,8 +5,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-/** Contrato de datos Policy utilizado por la pantalla. */
-type Policy = {
+/** Contrato de datos PoliticaVista utilizado por la pantalla. */
+type PoliticaVista = {
   id: string;
   type: string;
   target: string;
@@ -16,16 +16,16 @@ type Policy = {
   workspace: { name: string } | null;
 };
 
-/** Contrato de datos Workspace utilizado por la pantalla. */
-type Workspace = {
+/** Contrato de datos EspacioTrabajoPolitica utilizado por la pantalla. */
+type EspacioTrabajoPolitica = {
   id: string;
   name: string;
 };
 
-/** Renderiza PoliciesPage y coordina la experiencia de usuario. */
-export default function PoliciesPage() {
-  const [policies, setPolicies] = useState<Policy[]>([]);
-  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+/** Renderiza PaginaPoliticas y coordina la experiencia de usuario. */
+export default function PaginaPoliticas() {
+  const [policies, setPolicies] = useState<PoliticaVista[]>([]);
+  const [workspaces, setWorkspaces] = useState<EspacioTrabajoPolitica[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   const [type, setType] = useState("SEMANTIC");

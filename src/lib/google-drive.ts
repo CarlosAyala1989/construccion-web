@@ -11,7 +11,7 @@ export const DRIVE_FOLDER_MIME_TYPE = "application/vnd.google-apps.folder";
 export const DRIVE_SHA256_PROPERTY = "sha256";
 
 /** Describe los campos y tipos de Drive PDF archivo. */
-export type DrivePdfFile = {
+export type ArchivoPdfDrive = {
   id: string;
   name: string;
   mimeType: string;
@@ -22,49 +22,49 @@ export type DrivePdfFile = {
 };
 
 /** Describe los campos y tipos de Drive carpeta elemento. */
-export type DriveFolderItem = DrivePdfFile;
+export type ElementoCarpetaDrive = ArchivoPdfDrive;
 
 /** Describe los campos y tipos de Google credenciales. */
-type GoogleCredentials = {
+type CredencialesGoogle = {
   clientId: string;
   clientSecret: string;
 };
 
 /** Describe los campos y tipos de Google error payload. */
-type GoogleErrorPayload = {
+type CargaErrorGoogle = {
   error?: string;
   error_description?: string;
   message?: string;
 };
 
 /** Agrupa la lógica de Google Drive error y su estado asociado. */
-export class GoogleDriveError extends Error {
+export class ErrorGoogleDrive extends Error {
   status: number;
   code?: string;
 
   constructor(message: string, status: number, code?: string) {
     super(message);
-    this.name = "GoogleDriveError";
+    this.name = "ErrorGoogleDrive";
     this.status = status;
     this.code = code;
   }
 }
 
 /** Obtiene Google Drive error estado dentro de Google Drive. */
-export function getGoogleDriveErrorStatus(error: unknown, fallbackStatus = 500) {
-  return error instanceof GoogleDriveError ? error.status : fallbackStatus;
+export function obtenerEstadoErrorGoogleDrive(error: unknown, fallbackStatus = 500) {
+  return error instanceof ErrorGoogleDrive ? error.status : fallbackStatus;
 }
 
 /** Obtiene Drive acceso token dentro de Google Drive. */
-export async function getDriveAccessToken(refreshToken: string) {
-  const credentials = await getGoogleCredentials();
+export async function obtenerTokenAccesoDrive(refreshToken: string) {
+  const credentials = await obtenerCredencialesGoogle();
 
   if (!credentials.clientId || !credentials.clientSecret) {
-    throw new GoogleDriveError("Credenciales OAuth de Google Drive no configuradas.", 500, "missing_google_credentials");
+    throw new ErrorGoogleDrive("Credenciales OAuth de Google Drive no configuradas.", 500, "missing_google_credentials");
   }
 
   if (!refreshToken.trim()) {
-    throw new GoogleDriveError(
+    throw new ErrorGoogleDrive(
       "Este espacio no tiene un refresh token de Google Drive guardado. Reconecta la carpeta de Google Drive.",
       400,
       "missing_refresh_token"
@@ -83,14 +83,14 @@ export async function getDriveAccessToken(refreshToken: string) {
   });
 
   if (!response.ok) {
-    const payload = await readGoogleError(response);
+    const payload = await leerErrorGoogle(response);
     console.error("[google-drive] token refresh failed", {
       status: response.status,
       code: payload.error,
       description: payload.error_description || payload.message,
     });
 
-    throw buildGoogleTokenError(payload, response.status);
+    throw construirErrorTokenGoogle(payload, response.status);
   }
 
   const data = await response.json();
@@ -98,8 +98,8 @@ export async function getDriveAccessToken(refreshToken: string) {
 }
 
 /** Lista Drive PDF dentro de Google Drive. */
-export async function listDrivePdfs(folderId: string, accessToken: string) {
-  const files: DrivePdfFile[] = [];
+export async function listarPdfDrive(folderId: string, accessToken: string) {
+  const files: ArchivoPdfDrive[] = [];
   let pageToken = "";
 
   do {
@@ -120,8 +120,8 @@ export async function listDrivePdfs(folderId: string, accessToken: string) {
     });
 
     if (!response.ok) {
-      const payload = await readGoogleError(response);
-      throw new GoogleDriveError(
+      const payload = await leerErrorGoogle(response);
+      throw new ErrorGoogleDrive(
         payload.error_description || payload.message || "No se pudieron listar los documentos de Google Drive.",
         response.status === 401 || response.status === 403 ? response.status : 502,
         payload.error
@@ -137,8 +137,8 @@ export async function listDrivePdfs(folderId: string, accessToken: string) {
 }
 
 /** Lista Drive carpeta dentro de Google Drive. */
-export async function listDriveFolder(folderId: string, accessToken: string) {
-  const items: DriveFolderItem[] = [];
+export async function listarCarpetaDrive(folderId: string, accessToken: string) {
+  const items: ElementoCarpetaDrive[] = [];
   let pageToken = "";
 
   do {
@@ -159,8 +159,8 @@ export async function listDriveFolder(folderId: string, accessToken: string) {
     });
 
     if (!response.ok) {
-      const payload = await readGoogleError(response);
-      throw new GoogleDriveError(
+      const payload = await leerErrorGoogle(response);
+      throw new ErrorGoogleDrive(
         payload.error_description || payload.message || "No se pudo listar la carpeta de Google Drive.",
         response.status === 401 || response.status === 403 ? response.status : 502,
         payload.error
@@ -181,7 +181,7 @@ export async function listDriveFolder(folderId: string, accessToken: string) {
 }
 
 /** Obtiene Drive archivo metadatos dentro de Google Drive. */
-export async function getDriveFileMetadata(fileId: string, accessToken: string) {
+export async function obtenerMetadatosArchivoDrive(fileId: string, accessToken: string) {
   const params = new URLSearchParams({
     fields: "id,name,mimeType,size,parents,modifiedTime,appProperties",
     supportsAllDrives: "true",
@@ -192,19 +192,19 @@ export async function getDriveFileMetadata(fileId: string, accessToken: string) 
   });
 
   if (!response.ok) {
-    const payload = await readGoogleError(response);
-    throw new GoogleDriveError(
+    const payload = await leerErrorGoogle(response);
+    throw new ErrorGoogleDrive(
       payload.error_description || payload.message || "No se pudo leer la metadata del documento en Drive.",
       response.status === 401 || response.status === 403 || response.status === 404 ? response.status : 502,
       payload.error
     );
   }
 
-  return response.json() as Promise<DrivePdfFile & { parents?: string[] }>;
+  return response.json() as Promise<ArchivoPdfDrive & { parents?: string[] }>;
 }
 
 /** Comprueba Drive elemento within carpeta dentro de Google Drive. */
-export async function isDriveItemWithinFolder(itemId: string, rootFolderId: string, accessToken: string) {
+export async function estaElementoDriveEnCarpeta(itemId: string, rootFolderId: string, accessToken: string) {
   if (itemId === rootFolderId) return true;
 
   const pending = [itemId];
@@ -215,7 +215,7 @@ export async function isDriveItemWithinFolder(itemId: string, rootFolderId: stri
     if (!currentId || visited.has(currentId)) continue;
     visited.add(currentId);
 
-    const metadata = await getDriveFileMetadata(currentId, accessToken);
+    const metadata = await obtenerMetadatosArchivoDrive(currentId, accessToken);
     for (const parentId of metadata.parents || []) {
       if (parentId === rootFolderId) return true;
       if (!visited.has(parentId)) pending.push(parentId);
@@ -226,7 +226,7 @@ export async function isDriveItemWithinFolder(itemId: string, rootFolderId: stri
 }
 
 /** Descarga Drive archivo dentro de Google Drive. */
-export async function downloadDriveFile(fileId: string, accessToken: string) {
+export async function descargarArchivoDrive(fileId: string, accessToken: string) {
   const params = new URLSearchParams({
     alt: "media",
     supportsAllDrives: "true",
@@ -237,8 +237,8 @@ export async function downloadDriveFile(fileId: string, accessToken: string) {
   });
 
   if (!response.ok) {
-    const payload = await readGoogleError(response);
-    throw new GoogleDriveError(
+    const payload = await leerErrorGoogle(response);
+    throw new ErrorGoogleDrive(
       payload.error_description || payload.message || "No se pudo descargar el PDF desde Google Drive.",
       response.status === 401 || response.status === 403 || response.status === 404 ? response.status : 502,
       payload.error
@@ -249,19 +249,19 @@ export async function downloadDriveFile(fileId: string, accessToken: string) {
 }
 
 /** Sube Drive PDF dentro de Google Drive. */
-export async function uploadDrivePdf(folderId: string, fileName: string, pdfBuffer: Buffer, accessToken: string) {
-  const sha256 = calculateSha256(pdfBuffer);
-  const availableFileName = await preventDriveNameCollision(folderId, fileName, accessToken);
+export async function subirPdfDrive(folderId: string, fileName: string, pdfBuffer: Buffer, accessToken: string) {
+  const sha256 = calcularSha256(pdfBuffer);
+  const availableFileName = await evitarColisionNombreDrive(folderId, fileName, accessToken);
   const storedFile = pdfBuffer.byteLength < 5 * 1024 * 1024
-    ? await simpleUploadDrivePdf(folderId, availableFileName, pdfBuffer, sha256, accessToken)
-    : await resumableUploadDrivePdf(folderId, availableFileName, pdfBuffer, sha256, accessToken);
+    ? await subirPdfDriveSimple(folderId, availableFileName, pdfBuffer, sha256, accessToken)
+    : await subirPdfDriveReanudable(folderId, availableFileName, pdfBuffer, sha256, accessToken);
 
   return { ...storedFile, sha256 };
 }
 
 // RF-14
-async function preventDriveNameCollision(folderId: string, fileName: string, accessToken: string) {
-  const files = await listDrivePdfs(folderId, accessToken);
+async function evitarColisionNombreDrive(folderId: string, fileName: string, accessToken: string) {
+  const files = await listarPdfDrive(folderId, accessToken);
   const existingNames = new Set(files.map(file => file.name));
   if (!existingNames.has(fileName)) return fileName;
 
@@ -281,14 +281,14 @@ async function preventDriveNameCollision(folderId: string, fileName: string, acc
 }
 
 /** Calcula SHA-256 dentro de Google Drive. */
-export function calculateSha256(fileBuffer: Buffer) {
+export function calcularSha256(fileBuffer: Buffer) {
   return createHash("sha256").update(fileBuffer).digest("hex");
 }
 
 /** Verifica Drive archivo SHA-256 dentro de Google Drive. */
-export function verifyDriveFileSha256(fileBuffer: Buffer, expectedSha256?: string) {
+export function verificarSha256ArchivoDrive(fileBuffer: Buffer, expectedSha256?: string) {
   if (!expectedSha256) {
-    throw new GoogleDriveError(
+    throw new ErrorGoogleDrive(
       "No se puede verificar la integridad del archivo porque no tiene una huella SHA-256 registrada.",
       409,
       "sha256_missing"
@@ -297,21 +297,21 @@ export function verifyDriveFileSha256(fileBuffer: Buffer, expectedSha256?: strin
 
   const normalizedExpected = expectedSha256.toLowerCase();
   if (!/^[a-f0-9]{64}$/.test(normalizedExpected)) {
-    throw new GoogleDriveError(
+    throw new ErrorGoogleDrive(
       "La huella SHA-256 registrada no es válida. El archivo no puede abrirse de forma segura.",
       409,
       "sha256_invalid"
     );
   }
 
-  const actualSha256 = calculateSha256(fileBuffer);
+  const actualSha256 = calcularSha256(fileBuffer);
   const matches = timingSafeEqual(
     Buffer.from(actualSha256, "hex"),
     Buffer.from(normalizedExpected, "hex")
   );
 
   if (!matches) {
-    throw new GoogleDriveError(
+    throw new ErrorGoogleDrive(
       "El archivo fue modificado y no es el mismo que se envió originalmente. La verificación SHA-256 falló.",
       409,
       "sha256_mismatch"
@@ -322,7 +322,7 @@ export function verifyDriveFileSha256(fileBuffer: Buffer, expectedSha256?: strin
 }
 
 /** Realiza upload Drive PDF dentro de Google Drive. */
-async function simpleUploadDrivePdf(folderId: string, fileName: string, pdfBuffer: Buffer, sha256: string, accessToken: string) {
+async function subirPdfDriveSimple(folderId: string, fileName: string, pdfBuffer: Buffer, sha256: string, accessToken: string) {
   const boundary = `gobernanza_${randomUUID()}`;
   const metadata = {
     name: fileName,
@@ -350,8 +350,8 @@ async function simpleUploadDrivePdf(folderId: string, fileName: string, pdfBuffe
   });
 
   if (!response.ok) {
-    const payload = await readGoogleError(response);
-    throw new GoogleDriveError(
+    const payload = await leerErrorGoogle(response);
+    throw new ErrorGoogleDrive(
       payload.error_description || payload.message || "No se pudo subir el PDF a Google Drive.",
       response.status === 401 || response.status === 403 ? response.status : 502,
       payload.error
@@ -362,7 +362,7 @@ async function simpleUploadDrivePdf(folderId: string, fileName: string, pdfBuffe
 }
 
 /** Realiza upload Drive PDF dentro de Google Drive. */
-async function resumableUploadDrivePdf(folderId: string, fileName: string, pdfBuffer: Buffer, sha256: string, accessToken: string) {
+async function subirPdfDriveReanudable(folderId: string, fileName: string, pdfBuffer: Buffer, sha256: string, accessToken: string) {
   const metadata = {
     name: fileName,
     parents: [folderId],
@@ -382,8 +382,8 @@ async function resumableUploadDrivePdf(folderId: string, fileName: string, pdfBu
   });
 
   if (!initResponse.ok) {
-    const payload = await readGoogleError(initResponse);
-    throw new GoogleDriveError(
+    const payload = await leerErrorGoogle(initResponse);
+    throw new ErrorGoogleDrive(
       payload.error_description || payload.message || "No se pudo iniciar la subida resumable a Google Drive.",
       initResponse.status === 401 || initResponse.status === 403 ? initResponse.status : 502,
       payload.error
@@ -405,8 +405,8 @@ async function resumableUploadDrivePdf(folderId: string, fileName: string, pdfBu
   });
 
   if (!uploadResponse.ok) {
-    const payload = await readGoogleError(uploadResponse);
-    throw new GoogleDriveError(
+    const payload = await leerErrorGoogle(uploadResponse);
+    throw new ErrorGoogleDrive(
       payload.error_description || payload.message || "No se pudo completar la subida del PDF a Google Drive.",
       uploadResponse.status === 401 || uploadResponse.status === 403 ? uploadResponse.status : 502,
       payload.error
@@ -417,7 +417,7 @@ async function resumableUploadDrivePdf(folderId: string, fileName: string, pdfBu
 }
 
 /** Obtiene Google credenciales dentro de Google Drive. */
-export async function getGoogleCredentials(): Promise<GoogleCredentials> {
+export async function obtenerCredencialesGoogle(): Promise<CredencialesGoogle> {
   const envCredentials = {
     clientId: (process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "").trim(),
     clientSecret: (process.env.GOOGLE_CLIENT_SECRET || "").trim(),
@@ -447,7 +447,7 @@ export async function getGoogleCredentials(): Promise<GoogleCredentials> {
 }
 
 /** Lee Google error dentro de Google Drive. */
-export async function readGoogleError(response: Response): Promise<GoogleErrorPayload> {
+export async function leerErrorGoogle(response: Response): Promise<CargaErrorGoogle> {
   const text = await response.text().catch(() => "");
   if (!text) return {};
 
@@ -471,12 +471,12 @@ export async function readGoogleError(response: Response): Promise<GoogleErrorPa
 }
 
 /** Construye Google token error dentro de Google Drive. */
-function buildGoogleTokenError(payload: GoogleErrorPayload, status: number) {
+function construirErrorTokenGoogle(payload: CargaErrorGoogle, status: number) {
   const code = payload.error || "google_token_error";
   const description = payload.error_description || payload.message || "";
 
   if (code === "invalid_grant") {
-    return new GoogleDriveError(
+    return new ErrorGoogleDrive(
       "La conexión de Google Drive expiró o fue revocada. Reconecta la carpeta de Google Drive.",
       401,
       code
@@ -484,14 +484,14 @@ function buildGoogleTokenError(payload: GoogleErrorPayload, status: number) {
   }
 
   if (code === "invalid_client" || code === "unauthorized_client") {
-    return new GoogleDriveError(
+    return new ErrorGoogleDrive(
       "Las credenciales OAuth de Google Drive no coinciden con el token guardado. Verifica el Client ID y Client Secret y reconecta la carpeta.",
       502,
       code
     );
   }
 
-  return new GoogleDriveError(
+  return new ErrorGoogleDrive(
     description || "No se pudo renovar el token de Google Drive.",
     status === 400 || status === 401 || status === 403 ? status : 502,
     code

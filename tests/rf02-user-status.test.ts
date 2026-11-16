@@ -13,7 +13,7 @@ import {
 } from "../src/lib/user-status";
 
 /** Define los datos de prueba usuario. */
-type TestUser = {
+type UsuarioPrueba = {
   id: string;
   name: string;
   email: string;
@@ -22,10 +22,10 @@ type TestUser = {
 };
 
 /** Define los datos de prueba transaction. */
-type TestTransaction = {
+type TransaccionPrueba = {
   user: {
-    findUnique: (args: { where: { id: string } }) => Promise<TestUser | null>;
-    update: (args: { where: { id: string }; data: { isActive: boolean } }) => Promise<TestUser>;
+    findUnique: (args: { where: { id: string } }) => Promise<UsuarioPrueba | null>;
+    update: (args: { where: { id: string }; data: { isActive: boolean } }) => Promise<UsuarioPrueba>;
   };
   auditLog: {
     create: (args: { data: Record<string, unknown> }) => Promise<void>;
@@ -33,10 +33,10 @@ type TestTransaction = {
 };
 
 /** Crea transaction fixture en rf02 usuario estado. */
-function createTransactionFixture(initialUsers: TestUser[]) {
+function crearEscenarioTransaccion(initialUsers: UsuarioPrueba[]) {
   const users = new Map(initialUsers.map(user => [user.id, { ...user }]));
   const auditEntries: Array<Record<string, unknown>> = [];
-  const transaction: TestTransaction = {
+  const transaction: TransaccionPrueba = {
     user: {
       findUnique: async ({ where }) => users.get(where.id) ?? null,
       update: async ({ where, data }) => {
@@ -59,9 +59,9 @@ function createTransactionFixture(initialUsers: TestUser[]) {
 }
 
 /** Gestiona prisma transaction en rf02 usuario estado. */
-function replacePrismaTransaction(transaction: TestTransaction) {
+function reemplazarTransaccionPrisma(transaction: TransaccionPrueba) {
   const client = prisma as unknown as {
-    $transaction: (callback: (transaction: TestTransaction) => Promise<unknown>) => Promise<unknown>;
+    $transaction: (callback: (transaction: TransaccionPrueba) => Promise<unknown>) => Promise<unknown>;
   };
   const originalTransaction = client.$transaction;
   client.$transaction = callback => callback(transaction);
@@ -72,7 +72,7 @@ function replacePrismaTransaction(transaction: TestTransaction) {
 }
 
 /** Crea usuario en rf02 usuario estado. */
-function createUser(id: string, role = "EMPLOYEE"): TestUser {
+function crearUsuarioPrueba(id: string, role = "EMPLOYEE"): UsuarioPrueba {
   return {
     id,
     name: "Operador de prueba",
@@ -93,8 +93,8 @@ test("unitaria valida el cuerpo y solo admite un booleano isActive", () => {
 });
 
 test("integracion conserva la cuenta y audita la desactivacion", async () => {
-  const fixture = createTransactionFixture([createUser("usuario-1")]);
-  const restoreTransaction = replacePrismaTransaction(fixture.transaction);
+  const fixture = crearEscenarioTransaccion([crearUsuarioPrueba("usuario-1")]);
+  const restoreTransaction = reemplazarTransaccionPrisma(fixture.transaction);
 
   try {
     const result = await cambiarEstadoCuentaUsuario({
@@ -115,8 +115,8 @@ test("integracion conserva la cuenta y audita la desactivacion", async () => {
 });
 
 test("funcional no registra una transicion cuando la cuenta ya esta desactivada", async () => {
-  const fixture = createTransactionFixture([{ ...createUser("usuario-2"), isActive: false }]);
-  const restoreTransaction = replacePrismaTransaction(fixture.transaction);
+  const fixture = crearEscenarioTransaccion([{ ...crearUsuarioPrueba("usuario-2"), isActive: false }]);
+  const restoreTransaction = reemplazarTransaccionPrisma(fixture.transaction);
 
   try {
     const result = await cambiarEstadoCuentaUsuario({
@@ -135,10 +135,10 @@ test("funcional no registra una transicion cuando la cuenta ya esta desactivada"
 });
 
 test("rendimiento procesa doscientas cincuenta transiciones simuladas", async () => {
-  const fixture = createTransactionFixture(
-    Array.from({ length: 250 }, (_, index) => createUser(`usuario-${index}`)),
+  const fixture = crearEscenarioTransaccion(
+    Array.from({ length: 250 }, (_, index) => crearUsuarioPrueba(`usuario-${index}`)),
   );
-  const restoreTransaction = replacePrismaTransaction(fixture.transaction);
+  const restoreTransaction = reemplazarTransaccionPrisma(fixture.transaction);
   const startedAt = performance.now();
 
   try {
@@ -160,8 +160,8 @@ test("rendimiento procesa doscientas cincuenta transiciones simuladas", async ()
 });
 
 test("aceptacion permite reactivar la misma identidad y preserva ambas auditorias", async () => {
-  const fixture = createTransactionFixture([createUser("usuario-3")]);
-  const restoreTransaction = replacePrismaTransaction(fixture.transaction);
+  const fixture = crearEscenarioTransaccion([crearUsuarioPrueba("usuario-3")]);
+  const restoreTransaction = reemplazarTransaccionPrisma(fixture.transaction);
 
   try {
     const deactivated = await cambiarEstadoCuentaUsuario({
@@ -191,8 +191,8 @@ test("aceptacion permite reactivar la misma identidad y preserva ambas auditoria
 });
 
 test("integracion rechaza cambios de estado para cuentas administradoras", async () => {
-  const fixture = createTransactionFixture([createUser("admin-2", "ADMIN")]);
-  const restoreTransaction = replacePrismaTransaction(fixture.transaction);
+  const fixture = crearEscenarioTransaccion([crearUsuarioPrueba("admin-2", "ADMIN")]);
+  const restoreTransaction = reemplazarTransaccionPrisma(fixture.transaction);
 
   try {
     await assert.rejects(

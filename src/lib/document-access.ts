@@ -4,10 +4,10 @@
 import { prisma } from "@/lib/prisma";
 import type { DocumentPasswordGrant, SecurityPolicy, User, Workspace } from "@prisma/client";
 
-export const DOCUMENT_ACCESS_GLOBAL = "GLOBAL";
-export const DOCUMENT_ACCESS_PASSWORD_SCOPED = "PASSWORD_SCOPED";
-export const ACCESS_ROLE_WEB_VIEWER = "WEB_VIEWER";
-export const ACCESS_ROLE_DESKTOP_SCANNER = "DESKTOP_SCANNER";
+export const ACCESO_DOCUMENTOS_GLOBAL = "GLOBAL";
+export const ACCESO_DOCUMENTOS_POR_CONTRASENA = "PASSWORD_SCOPED";
+export const ROL_ACCESO_VISOR_WEB = "WEB_VIEWER";
+export const ROL_ACCESO_ESCANER_ESCRITORIO = "DESKTOP_SCANNER";
 
 /** Describe los campos y tipos de solicitud usuario. */
 type UsuarioSolicitud = Pick<User, "id" | "name" | "email" | "role" | "isActive" | "accessRole" | "documentAccessMode">;
@@ -62,7 +62,7 @@ export async function obtenerUsuarioActivoSolicitud(userId: string): Promise<Usu
 
 // RF-18
 export function puedeUsarDocumentosWeb(user: UsuarioSolicitud) {
-  return user.role === "ADMIN" || user.accessRole === ACCESS_ROLE_WEB_VIEWER;
+  return user.role === "ADMIN" || user.accessRole === ROL_ACCESO_VISOR_WEB;
 }
 
 // RF-18
@@ -221,7 +221,7 @@ export async function obtenerContrasenasCandidatasUsuario(user: UsuarioSolicitud
     orderBy: [{ priority: "desc" }, { target: "asc" }],
   });
 
-  if (user.role === "ADMIN" || user.documentAccessMode === DOCUMENT_ACCESS_GLOBAL) {
+  if (user.role === "ADMIN" || user.documentAccessMode === ACCESO_DOCUMENTOS_GLOBAL) {
     return deduplicarCandidatas([
       ...policies.map(convertirPoliticaEnCandidata),
       convertirEspacioTrabajoEnCandidata(workspace),
@@ -251,7 +251,7 @@ export async function obtenerCredencialCargaUsuario(user: UsuarioSolicitud, work
 
   if (!selectedOption) return null;
 
-  if (user.role !== "ADMIN" && user.documentAccessMode !== DOCUMENT_ACCESS_GLOBAL) {
+  if (user.role !== "ADMIN" && user.documentAccessMode !== ACCESO_DOCUMENTOS_GLOBAL) {
     const grant = await prisma.documentPasswordGrant.findUnique({
       where: {
         userId_credentialKey: {
@@ -351,16 +351,16 @@ function deduplicarCandidatas(candidates: ContrasenaCandidata[]) {
 /** Gestiona credential opciones dentro de documento acceso. */
 function ordenarOpcionesCredencial(a: OpcionCredencialContrasena, b: OpcionCredencialContrasena) {
   if (a.workspaceName !== b.workspaceName) return a.workspaceName.localeCompare(b.workspaceName);
-  return sortByPolicyPriority(a.policyType, a.priority, b.policyType, b.priority);
+  return ordenarPorPrioridadPolitica(a.policyType, a.priority, b.policyType, b.priority);
 }
 
 // RF-18
 function ordenarCandidatas(a: ContrasenaCandidata, b: ContrasenaCandidata) {
-  return sortByPolicyPriority(a.policyType, a.priority, b.policyType, b.priority);
+  return ordenarPorPrioridadPolitica(a.policyType, a.priority, b.policyType, b.priority);
 }
 
 /** Gestiona by política priority dentro de documento acceso. */
-function sortByPolicyPriority(aType: string | null, aPriority: number, bType: string | null, bPriority: number) {
+function ordenarPorPrioridadPolitica(aType: string | null, aPriority: number, bType: string | null, bPriority: number) {
   /** Gestiona rank dentro de documento acceso. */
   const typeRank = (type: string | null) => {
     if (type === "VISUAL") return 0;

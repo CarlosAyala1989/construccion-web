@@ -3,10 +3,10 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
+import { opcionesAutenticacion } from "@/lib/auth";
 import { obtenerCredencialCargaUsuario, obtenerEspacioTrabajoAutorizado, obtenerUsuarioActivoSolicitud } from "@/lib/document-access";
 import { escribirPdfLocal, obtenerProveedorEspacioTrabajo, sanitizarNombreArchivoPdf } from "@/lib/document-storage";
-import { DRIVE_FOLDER_MIME_TYPE, getDriveAccessToken, getDriveFileMetadata, getGoogleDriveErrorStatus, isDriveItemWithinFolder, uploadDrivePdf } from "@/lib/google-drive";
+import { DRIVE_FOLDER_MIME_TYPE, obtenerTokenAccesoDrive, obtenerMetadatosArchivoDrive, obtenerEstadoErrorGoogleDrive, estaElementoDriveEnCarpeta, subirPdfDrive } from "@/lib/google-drive";
 import { cifrarPdfParaAlmacenamiento, comprimirPdfParaAlmacenamiento } from "@/lib/pdf-server";
 import { prisma } from "@/lib/prisma";
 
@@ -14,7 +14,7 @@ export const runtime = "nodejs";
 
 /** Atiende POST de documents/upload y devuelve la respuesta HTTP correspondiente. */
 export async function POST(request: NextRequest) {
-  const session = await getServerSession(authOptions);
+  const session = await getServerSession(opcionesAutenticacion);
 
   if (!session?.user?.id) {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });
@@ -68,17 +68,17 @@ export async function POST(request: NextRequest) {
     let storedFile: { id: string; name: string; sha256?: string };
 
     if (provider === "GOOGLE_DRIVE") {
-      const accessToken = await getDriveAccessToken(workspace.cloudRefreshToken || "");
+      const accessToken = await obtenerTokenAccesoDrive(workspace.cloudRefreshToken || "");
       const rootFolderId = workspace.cloudFolderId || "";
       const folderId = requestedFolderId || rootFolderId;
-      const allowed = await isDriveItemWithinFolder(folderId, rootFolderId, accessToken);
+      const allowed = await estaElementoDriveEnCarpeta(folderId, rootFolderId, accessToken);
       const folderMetadata = folderId === rootFolderId
         ? null
-        : await getDriveFileMetadata(folderId, accessToken);
+        : await obtenerMetadatosArchivoDrive(folderId, accessToken);
       if (!allowed || (folderMetadata && folderMetadata.mimeType !== DRIVE_FOLDER_MIME_TYPE)) {
         return NextResponse.json({ error: "Carpeta fuera del espacio autorizado" }, { status: 403 });
       }
-      storedFile = await uploadDrivePdf(folderId, fileName, encryptedPdf, accessToken);
+      storedFile = await subirPdfDrive(folderId, fileName, encryptedPdf, accessToken);
     } else if (provider === "LOCAL") {
       storedFile = await escribirPdfLocal(workspace, fileName, encryptedPdf, requestedFolderId);
     } else {
@@ -113,7 +113,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Error al subir documento" },
-      { status: getGoogleDriveErrorStatus(error) }
+      { status: obtenerEstadoErrorGoogleDrive(error) }
     );
   }
 }

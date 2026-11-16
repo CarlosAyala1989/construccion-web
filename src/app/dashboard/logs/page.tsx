@@ -5,8 +5,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-/** Contrato de datos AuditLog utilizado por la pantalla. */
-type AuditLog = {
+/** Contrato de datos BitacoraAuditoriaVista utilizado por la pantalla. */
+type BitacoraAuditoriaVista = {
   id: string;
   userId: string | null;
   userName: string | null;
@@ -18,24 +18,24 @@ type AuditLog = {
   createdAt: string;
 };
 
-/** Contrato de datos Workspace utilizado por la pantalla. */
-type Workspace = {
+/** Contrato de datos EspacioTrabajoBitacora utilizado por la pantalla. */
+type EspacioTrabajoBitacora = {
   id: string;
   name: string;
 };
 
-/** Contrato de datos User utilizado por la pantalla. */
-type User = {
+/** Contrato de datos UsuarioBitacora utilizado por la pantalla. */
+type UsuarioBitacora = {
   id: string;
   name: string;
   email: string;
 };
 
-/** Renderiza LogsPage y coordina la experiencia de usuario. */
-export default function LogsPage() {
-  const [logs, setLogs] = useState<AuditLog[]>([]);
-  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
+/** Renderiza PaginaBitacoras y coordina la experiencia de usuario. */
+export default function PaginaBitacoras() {
+  const [logs, setLogs] = useState<BitacoraAuditoriaVista[]>([]);
+  const [workspaces, setWorkspaces] = useState<EspacioTrabajoBitacora[]>([]);
+  const [users, setUsers] = useState<UsuarioBitacora[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [pagination, setPagination] = useState({ page: 1, limit: 25, total: 0, totalPages: 0 });
 
@@ -47,7 +47,7 @@ export default function LogsPage() {
   const [filterDateTo, setFilterDateTo] = useState("");
 
   // Modal de detalles.
-  const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
+  const [selectedLog, setSelectedLog] = useState<BitacoraAuditoriaVista | null>(null);
 
   const fetchLogs = useCallback(async () => {
     setIsLoading(true);

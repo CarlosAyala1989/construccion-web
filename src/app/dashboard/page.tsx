@@ -7,8 +7,8 @@ import { IconoAplicacion } from "@/components/AppIcon";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-/** Contrato de datos RecentLog utilizado por la pantalla. */
-type RecentLog = {
+/** Contrato de datos BitacoraReciente utilizado por la pantalla. */
+type BitacoraReciente = {
   id: string;
   userName: string | null;
   action: string;
@@ -17,8 +17,8 @@ type RecentLog = {
   workspace: { name: string } | null;
 };
 
-/** Contrato de datos Stats utilizado por la pantalla. */
-type Stats = {
+/** Contrato de datos EstadisticasPanel utilizado por la pantalla. */
+type EstadisticasPanel = {
   totalUsers: number;
   activeUsers: number;
   inactiveUsers: number;
@@ -27,12 +27,12 @@ type Stats = {
   totalLogs: number;
   successLogs: number;
   failureLogs: number;
-  recentLogs: RecentLog[];
+  recentLogs: BitacoraReciente[];
 };
 
-/** Renderiza DashboardPage y coordina la experiencia de usuario. */
-export default function DashboardPage() {
-  const [stats, setStats] = useState<Stats | null>(null);
+/** Renderiza PaginaPanel y coordina la experiencia de usuario. */
+export default function PaginaPanel() {
+  const [stats, setStats] = useState<EstadisticasPanel | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -143,10 +143,10 @@ export default function DashboardPage() {
             <h2 id="quick-links-title">Accesos rápidos</h2>
           </div>
           <div className="quick-links">
-            <QuickLink href="/documents" icon="documents" title="Documentos" description="Consulta y protege archivos" />
-            <QuickLink href="/dashboard/users" icon="users" title="Usuarios" description="Administra roles y permisos" />
-            <QuickLink href="/dashboard/workspaces" icon="workspaces" title="Espacios" description="Organiza áreas de trabajo" />
-            <QuickLink href="/dashboard/policies" icon="shield" title="Políticas" description="Define reglas de protección" />
+            <EnlaceRapido href="/documents" icon="documents" title="Documentos" description="Consulta y protege archivos" />
+            <EnlaceRapido href="/dashboard/users" icon="users" title="Usuarios" description="Administra roles y permisos" />
+            <EnlaceRapido href="/dashboard/workspaces" icon="workspaces" title="Espacios" description="Organiza áreas de trabajo" />
+            <EnlaceRapido href="/dashboard/policies" icon="shield" title="Políticas" description="Define reglas de protección" />
           </div>
         </section>
       </div>
@@ -155,7 +155,7 @@ export default function DashboardPage() {
 }
 
 /** Gestiona link durante la interacción con pantalla page.tsx. */
-function QuickLink({
+function EnlaceRapido({
   href,
   icon,
   title,

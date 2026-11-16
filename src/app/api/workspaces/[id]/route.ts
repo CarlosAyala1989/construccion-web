@@ -4,13 +4,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
-import { ACCESS_ROLE_WEB_VIEWER, DOCUMENT_ACCESS_PASSWORD_SCOPED, crearClaveCredencialPredeterminada } from "@/lib/document-access";
-import { getDriveAccessToken, getGoogleDriveErrorStatus } from "@/lib/google-drive";
+import { opcionesAutenticacion } from "@/lib/auth";
+import { ROL_ACCESO_VISOR_WEB, ACCESO_DOCUMENTOS_POR_CONTRASENA, crearClaveCredencialPredeterminada } from "@/lib/document-access";
+import { obtenerTokenAccesoDrive, obtenerEstadoErrorGoogleDrive } from "@/lib/google-drive";
 
 /** Procesa PATCH para workspaces/[id] y produce la respuesta HTTP. */
 export async function PATCH(request: Request, props: { params: Promise<{ id: string }> }) {
-  const session = await getServerSession(authOptions);
+  const session = await getServerSession(opcionesAutenticacion);
   
   if (!session || session.user?.role !== "ADMIN") {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
@@ -50,7 +50,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
         return NextResponse.json({ error: "Carpeta y refresh token de Google Drive requeridos" }, { status: 400 });
       }
 
-      await getDriveAccessToken(cloudRefreshToken);
+      await obtenerTokenAccesoDrive(cloudRefreshToken);
 
       const updatedWorkspace = await prisma.workspace.update({
         where: { id },
@@ -99,8 +99,8 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
     const scopedUsers = await prisma.user.findMany({
       where: {
         id: { in: userIds },
-        accessRole: ACCESS_ROLE_WEB_VIEWER,
-        documentAccessMode: DOCUMENT_ACCESS_PASSWORD_SCOPED,
+        accessRole: ROL_ACCESO_VISOR_WEB,
+        documentAccessMode: ACCESO_DOCUMENTOS_POR_CONTRASENA,
       },
       include: {
         documentPasswordGrants: {
@@ -141,7 +141,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Error al actualizar el espacio de trabajo" },
-      { status: getGoogleDriveErrorStatus(error) }
+      { status: obtenerEstadoErrorGoogleDrive(error) }
     );
   }
 }

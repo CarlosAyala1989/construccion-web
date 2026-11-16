@@ -7,13 +7,13 @@ import { IconoAplicacion } from "@/components/AppIcon";
 import { useState, useEffect, useCallback } from "react";
 
 // ─── Tipos ────────────────────────────────────────────
-type DriveFolder = {
+type CarpetaDrive = {
   id: string;
   name: string;
 };
 
 /** Describe los campos y tipos de breadcrumb elemento. */
-type BreadcrumbItem = {
+type ElementoRutaNavegacion = {
   id: string;
   name: string;
 };
@@ -27,62 +27,62 @@ type Props = {
 };
 
 /** Describe los campos y tipos de Google código response. */
-type GoogleCodeResponse = {
+type RespuestaCodigoGoogle = {
   code?: string;
   error?: string;
 };
 
 /** Describe los campos y tipos de Google código cliente. */
-type GoogleCodeClient = {
+type ClienteCodigoGoogle = {
   requestCode: () => void;
 };
 
 /** Describe los campos y tipos de Google o auth2. */
-type GoogleOAuth2 = {
+type OAuth2Google = {
   initCodeClient: (config: {
     client_id: string;
     scope: string;
     include_granted_scopes: boolean;
     select_account: boolean;
     ux_mode: "popup";
-    callback: (response: GoogleCodeResponse) => void | Promise<void>;
-  }) => GoogleCodeClient;
+    callback: (response: RespuestaCodigoGoogle) => void | Promise<void>;
+  }) => ClienteCodigoGoogle;
 };
 
 /** Describe los campos y tipos de Google window. */
-type GoogleWindow = Window & {
+type VentanaGoogle = Window & {
   google?: {
     accounts?: {
-      oauth2?: GoogleOAuth2;
+      oauth2?: OAuth2Google;
     };
   };
 };
 
 /** Describe los campos y tipos de token exchange response. */
-type TokenExchangeResponse = {
+type RespuestaIntercambioToken = {
   access_token?: string;
   refresh_token?: string | null;
 };
 
 /** Describe los campos y tipos de api error response. */
-type ApiErrorResponse = {
+type RespuestaErrorApi = {
   error?: string;
 };
 
 /** Describe los campos y tipos de Drive carpetas response. */
-type DriveFoldersResponse = ApiErrorResponse & {
-  folders?: DriveFolder[];
+type RespuestaCarpetasDrive = RespuestaErrorApi & {
+  folders?: CarpetaDrive[];
 };
 
 // ─── Componente ───────────────────────────────────────
 export default function ExploradorCarpetasDrive({ isOpen, onClose, onSelect, clientId }: Props) {
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [refreshToken, setRefreshToken] = useState<string | null>(null);
-  const [folders, setFolders] = useState<DriveFolder[]>([]);
-  const [breadcrumb, setBreadcrumb] = useState<BreadcrumbItem[]>([{ id: "root", name: "Mi Drive" }]);
+  const [folders, setFolders] = useState<CarpetaDrive[]>([]);
+  const [breadcrumb, setBreadcrumb] = useState<ElementoRutaNavegacion[]>([{ id: "root", name: "Mi Drive" }]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
-  const [selectedFolder, setSelectedFolder] = useState<DriveFolder | null>(null);
+  const [selectedFolder, setSelectedFolder] = useState<CarpetaDrive | null>(null);
 
   // Creación de una carpeta nueva.
   const [showNewFolder, setShowNewFolder] = useState(false);
@@ -99,7 +99,7 @@ export default function ExploradorCarpetasDrive({ isOpen, onClose, onSelect, cli
 
     try {
       const res = await fetch(`/api/drive/folders?parentId=${parentId}&token=${accessToken}`);
-      const data = await res.json() as DriveFoldersResponse;
+      const data = await res.json() as RespuestaCarpetasDrive;
 
       if (!res.ok) {
         if (res.status === 401) {
@@ -126,7 +126,7 @@ export default function ExploradorCarpetasDrive({ isOpen, onClose, onSelect, cli
       return;
     }
 
-    const gis = (window as GoogleWindow).google?.accounts?.oauth2;
+    const gis = (window as VentanaGoogle).google?.accounts?.oauth2;
     if (!gis) {
       setError("La librería de Google Identity Services no se cargó. Recarga la página.");
       return;
@@ -139,7 +139,7 @@ export default function ExploradorCarpetasDrive({ isOpen, onClose, onSelect, cli
       include_granted_scopes: true,
       select_account: true,
       ux_mode: "popup",
-      callback: async (response: GoogleCodeResponse) => {
+      callback: async (response: RespuestaCodigoGoogle) => {
         if (response.error) {
           setError(`Error de autenticación: ${response.error}`);
           return;
@@ -165,12 +165,12 @@ export default function ExploradorCarpetasDrive({ isOpen, onClose, onSelect, cli
           });
 
           if (!tokenRes.ok) {
-            const errData = await tokenRes.json() as ApiErrorResponse;
+            const errData = await tokenRes.json() as RespuestaErrorApi;
             setError(errData.error || "Error al obtener credenciales");
             return;
           }
 
-          const tokens = await tokenRes.json() as TokenExchangeResponse;
+          const tokens = await tokenRes.json() as RespuestaIntercambioToken;
 
           if (!tokens.access_token) {
             setError("Google no devolvió access token.");
@@ -201,7 +201,7 @@ export default function ExploradorCarpetasDrive({ isOpen, onClose, onSelect, cli
   }, [accessToken, currentParentId, isOpen, loadFolders]);
 
   // ─── Navegación ────────────────────────────────────
-  const navigateToFolder = (folder: DriveFolder) => {
+  const navigateToFolder = (folder: CarpetaDrive) => {
     setBreadcrumb(prev => [...prev, { id: folder.id, name: folder.name }]);
     setSelectedFolder(null);
   };

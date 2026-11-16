@@ -3,9 +3,9 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
+import { opcionesAutenticacion } from "@/lib/auth";
 import {
-  DOCUMENT_ACCESS_GLOBAL,
+  ACCESO_DOCUMENTOS_GLOBAL,
   obtenerEspacioTrabajoAutorizado,
   obtenerOpcionesContrasenaEspacios,
   obtenerUsuarioActivoSolicitud,
@@ -15,7 +15,7 @@ import { prisma } from "@/lib/prisma";
 
 // RF-18
 export async function GET(request: NextRequest) {
-  const session = await getServerSession(authOptions);
+  const session = await getServerSession(opcionesAutenticacion);
 
   if (!session?.user?.id) {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });
@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
 
   const options = await obtenerOpcionesContrasenaEspacios([workspace.id]);
 
-  if (user.role === "ADMIN" || user.documentAccessMode === DOCUMENT_ACCESS_GLOBAL) {
+  if (user.role === "ADMIN" || user.documentAccessMode === ACCESO_DOCUMENTOS_GLOBAL) {
     return NextResponse.json(options);
   }
 

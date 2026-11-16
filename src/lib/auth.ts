@@ -7,10 +7,10 @@ import { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { prisma } from "./prisma";
 import bcrypt from "bcrypt";
-import { verifyRecaptchaToken } from "./recaptcha";
-import { verifyTotpCode } from "./totp";
+import { verificarTokenRecaptcha } from "./recaptcha";
+import { verificarCodigoTotp } from "./totp";
 
-export const authOptions: NextAuthOptions = {
+export const opcionesAutenticacion: NextAuthOptions = {
   providers: [
     CredentialsProvider({
       name: "Credentials",
@@ -25,7 +25,7 @@ export const authOptions: NextAuthOptions = {
           throw new Error("Credenciales inválidas.");
         }
 
-        const captcha = await verifyRecaptchaToken(credentials.captchaToken);
+        const captcha = await verificarTokenRecaptcha(credentials.captchaToken);
         if (!captcha.ok) {
           throw new Error(captcha.message || "CAPTCHA inválido.");
         }
@@ -55,7 +55,7 @@ export const authOptions: NextAuthOptions = {
         const authenticatorRequired = process.env.AUTHENTICATOR_REQUIRED === "true";
 
         if (user.twoFactorEnabled) {
-          const isTotpValid = await verifyTotpCode(user.twoFactorSecret, credentials.totpCode);
+          const isTotpValid = await verificarCodigoTotp(user.twoFactorSecret, credentials.totpCode);
 
           if (!isTotpValid) {
             throw new Error("Código de Authenticator inválido o vencido.");
