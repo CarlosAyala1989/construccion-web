@@ -8,6 +8,7 @@ Aplicación web de gestión documental construida con Next.js 16, React 19, Type
 - MySQL accesible mediante `DATABASE_URL`.
 - Ghostscript para cifrar, comprimir y preparar archivos PDF.
 - Variables de NextAuth, reCAPTCHA, Google Drive y TOTP descritas en `SEGURIDAD_LOGIN.md`.
+- `SYNC_API_TOKEN`: secreto opaco, largo y exclusivo del servidor para autenticar `/api/sync/*`. Configúrelo como Secret en cada entorno y compártalo solo con el cliente de escritorio autorizado.
 
 ## Preparación
 

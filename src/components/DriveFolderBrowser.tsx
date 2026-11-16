@@ -98,7 +98,9 @@ export default function ExploradorCarpetasDrive({ isOpen, onClose, onSelect, cli
     setSelectedFolder(null);
 
     try {
-      const res = await fetch(`/api/drive/folders?parentId=${parentId}&token=${accessToken}`);
+      const res = await fetch(`/api/drive/folders?parentId=${parentId}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
       const data = await res.json() as RespuestaCarpetasDrive;
 
       if (!res.ok) {

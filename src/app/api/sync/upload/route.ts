@@ -1,53 +1,31 @@
-/**
- * API sync/upload: procesa las peticiones y valida datos y permisos antes de responder.
- */
+/** API sync/upload: registra cargas informadas por el cliente de escritorio autenticado. */
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { autenticarSincronizacion } from "@/lib/sync-auth";
 
-// POST /api/sync/upload — El escritorio informa que la carga de un documento fue exitosa.
 export async function POST(request: Request) {
-  const authHeader = request.headers.get("authorization");
-
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return NextResponse.json({ error: "Token de autorización requerido" }, { status: 401 });
-  }
+  const authError = autenticarSincronizacion(request);
+  if (authError) return authError;
 
   try {
     const data = await request.json();
     const {
-      userId,
-      userName,
-      workspaceId,
-      fileName,
-      originalName,
-      cloudDestination,
-      encryptionApplied,
-      encryptionType,  // "SEMANTIC", "VISUAL", "DEFAULT"
-      policyId,
-      fileSizeMb,
-      compressed,
+      userId, userName, workspaceId, fileName, originalName, cloudDestination,
+      encryptionApplied, encryptionType, policyId, fileSizeMb, compressed,
     } = data;
 
-    // Crea una bitácora de auditoría para la carga.
     const log = await prisma.auditLog.create({
       data: {
         userId,
         userName: userName || "Desktop Client",
         action: "DOCUMENT_UPLOADED",
         details: JSON.stringify({
-          fileName,
-          originalName,
-          cloudDestination,
-          encryptionApplied,
-          encryptionType,
-          policyId,
-          fileSizeMb,
-          compressed,
-          uploadedAt: new Date().toISOString(),
+          fileName, originalName, cloudDestination, encryptionApplied, encryptionType,
+          policyId, fileSizeMb, compressed, uploadedAt: new Date().toISOString(),
         }),
         status: "SUCCESS",
         workspaceId,
-      }
+      },
     });
 
     return NextResponse.json({ success: true, logId: log.id }, { status: 201 });

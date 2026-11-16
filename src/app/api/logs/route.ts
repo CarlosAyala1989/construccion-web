@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
 import { opcionesAutenticacion } from "@/lib/auth";
 import type { Prisma } from "@prisma/client";
+import { autenticarSincronizacion } from "@/lib/sync-auth";
 
 // GET /api/logs — Visor forense de bitácoras de auditoría con filtros.
 export async function GET(request: NextRequest) {
@@ -64,6 +65,9 @@ export async function GET(request: NextRequest) {
 
 // POST /api/logs — Crea una entrada de auditoría (usada por la sincronización de escritorio).
 export async function POST(request: Request) {
+  const authError = autenticarSincronizacion(request);
+  if (authError) return authError;
+
   try {
     const data = await request.json();
     const { userId, userName, action, details, status, workspaceId } = data;

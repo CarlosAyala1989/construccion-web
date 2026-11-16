@@ -2,6 +2,7 @@
  * Ruta API drive/folders: procesa solicitudes, valida condiciones de acceso y responde al cliente.
  */
 import { NextResponse } from "next/server";
+import { obtenerSesionAdministrador, respuestaAdministradorNoAutorizado } from "@/lib/admin-session";
 
 type MetadatosCarpetaDrive = {
   name: string;
@@ -9,11 +10,15 @@ type MetadatosCarpetaDrive = {
   parents?: string[];
 };
 
-// GET /api/drive/folders?parentId=xxx&token=xxx
+// GET /api/drive/folders?parentId=xxx con token OAuth en Authorization.
 // Enumera las carpetas que contiene una carpeta superior de Google Drive.
 export async function GET(request: Request) {
+  const session = await obtenerSesionAdministrador();
+  if (!session) return respuestaAdministradorNoAutorizado();
+
   const { searchParams } = new URL(request.url);
-  const token = searchParams.get("token");
+  const authHeader = request.headers.get("authorization");
+  const token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
   const parentId = searchParams.get("parentId") || "root";
 
   if (!token) {
@@ -49,6 +54,9 @@ export async function GET(request: Request) {
 
 // POST /api/drive/folders — Crea una carpeta nueva.
 export async function POST(request: Request) {
+  const session = await obtenerSesionAdministrador();
+  if (!session) return respuestaAdministradorNoAutorizado();
+
   try {
     const body = await request.json();
     const { token, name, parentId } = body;
