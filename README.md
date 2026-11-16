@@ -1,50 +1,40 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# DocuZen Web
 
-# DocuZen
+Aplicación web de gestión documental construida con Next.js 16, React 19, TypeScript, Prisma 5 y MySQL. Administra usuarios, espacios de trabajo, políticas de seguridad, bitácoras y documentos almacenados localmente o en Google Drive.
 
-### Curso
-**Construcción de Software II**
+## Requisitos
 
-### Integrantes
-- **Ayala Ramos, Carlos Daniel** — 2022074266
-- **Akhtar Oviedo, Ahmed Hasan** — 2022074261
+- Node.js 24, de acuerdo con los flujos de integración continua.
+- MySQL accesible mediante `DATABASE_URL`.
+- Ghostscript para cifrar, comprimir y preparar archivos PDF.
+- Variables de NextAuth, reCAPTCHA, Google Drive y TOTP descritas en `SEGURIDAD_LOGIN.md`.
 
-### Universidad
-**Universidad Privada de Tacna**  
-Facultad de Ingeniería  
-Escuela Profesional de Ingeniería de Sistemas
-
-**Tacna – Perú, 2026**
-
-First, run the development server:
+## Preparación
 
 ```bash
+npm ci
+npx prisma generate
 npm run dev
-# o
-yarn dev
-# o
-pnpm dev
-# o
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+La aplicación se publica localmente en `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Verificación
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm test
+npm run lint
+npx tsc --noEmit
+npx prisma validate
+npm run build
+```
 
-## Learn More
+Las rutas de App Router (`page.tsx`, `layout.tsx`, `route.ts`), los métodos HTTP exportados y los contratos externos no se traducen. Los nombres físicos de MySQL y las claves JSON consumidas por el cliente de escritorio permanecen estables.
 
-To learn more about Next.js, take a look at the following resources:
+## Refactorización al español
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+La evidencia, el diccionario, las dependencias y las excepciones se mantienen en `docs/refactorizacion-espanol/`. La rama de trabajo es `refactor/espanol-latam-web-v01`; no se realizan migraciones lingüísticas de base de datos ni cambios de contratos públicos.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Proyecto académico
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Curso Construcción de Software II, Universidad Privada de Tacna, 2026. Integrantes: Carlos Daniel Ayala Ramos y Ahmed Hasan Akhtar Oviedo.
