@@ -3,7 +3,7 @@
  */
 import type { Metadata } from "next";
 import "./globals.css";
-import { Providers } from "@/components/Providers";
+import { ProveedoresSesion } from "@/components/Providers";
 
 export const metadata: Metadata = {
   title: {
@@ -22,7 +22,7 @@ export default function RootLayout({
   return (
     <html lang="es-PE">
       <body>
-        <Providers>{children}</Providers>
+        <ProveedoresSesion>{children}</ProveedoresSesion>
       </body>
     </html>
   );

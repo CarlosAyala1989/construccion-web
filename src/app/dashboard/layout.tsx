@@ -3,7 +3,7 @@
  * Interfaz de administración de layout.tsx; gestiona sus datos e interacciones.
  */
 
-import { AppIcon } from "@/components/AppIcon";
+import { IconoAplicacion } from "@/components/AppIcon";
 import { signOut, useSession } from "next-auth/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -95,7 +95,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             onClick={() => setIsMenuOpen(false)}
             aria-label="Cerrar menú"
           >
-            <AppIcon name="close" />
+            <IconoAplicacion name="close" />
           </button>
         </div>
 
@@ -105,7 +105,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             const active = item.href === "/dashboard" ? pathname === item.href : pathname.startsWith(item.href);
             return (
               <Link key={item.href} href={item.href} className={`nav-item ${active ? "active" : ""}`} aria-current={active ? "page" : undefined} onClick={() => setIsMenuOpen(false)}>
-                <AppIcon name={item.icon} />
+                <IconoAplicacion name={item.icon} />
                 <span>{item.label}</span>
               </Link>
             );
@@ -115,7 +115,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             const active = pathname.startsWith(item.href);
             return (
               <Link key={item.href} href={item.href} className={`nav-item ${active ? "active" : ""}`} aria-current={active ? "page" : undefined} onClick={() => setIsMenuOpen(false)}>
-                <AppIcon name={item.icon} />
+                <IconoAplicacion name={item.icon} />
                 <span>{item.label}</span>
               </Link>
             );
@@ -131,7 +131,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </div>
           </div>
           <button type="button" className="signout-button" onClick={() => signOut({ callbackUrl: "/" })}>
-            <AppIcon name="logout" />
+            <IconoAplicacion name="logout" />
             Cerrar sesión
           </button>
         </div>
@@ -146,7 +146,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             aria-label="Abrir menú"
             aria-expanded={isMenuOpen}
           >
-            <AppIcon name="menu" />
+            <IconoAplicacion name="menu" />
           </button>
           <div className="topbar-title">
             <span>Administración</span>

@@ -51,7 +51,7 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({ success: true, logId: log.id }, { status: 201 });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Error al registrar subida" }, { status: 500 });
   }
 }

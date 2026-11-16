@@ -4,7 +4,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
-import { getPasswordOptionsForWorkspaces } from "@/lib/document-access";
+import { obtenerOpcionesContrasenaEspacios } from "@/lib/document-access";
 
 /** Atiende GET de document-password-options y devuelve la respuesta HTTP correspondiente. */
 export async function GET(request: NextRequest) {
@@ -20,6 +20,6 @@ export async function GET(request: NextRequest) {
     ...(searchParams.get("workspaceIds") || "").split(","),
   ].filter(Boolean);
 
-  const options = await getPasswordOptionsForWorkspaces(workspaceIds);
+  const options = await obtenerOpcionesContrasenaEspacios(workspaceIds);
   return NextResponse.json(options);
 }

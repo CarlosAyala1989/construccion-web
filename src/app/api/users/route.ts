@@ -5,18 +5,18 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import bcrypt from "bcrypt";
 import { prisma } from "@/lib/prisma";
-import { getAdminSession, unauthorizedAdminResponse } from "@/lib/admin-session";
+import { obtenerSesionAdministrador, respuestaAdministradorNoAutorizado } from "@/lib/admin-session";
 import {
   ACCESS_ROLE_WEB_VIEWER,
   DOCUMENT_ACCESS_PASSWORD_SCOPED,
-  replaceUserPasswordGrants,
+  reemplazarPermisosContrasenaUsuario,
 } from "@/lib/document-access";
 import {
   AUDIT_ACTION_USER_CREATED,
   AUDIT_STATUS_SUCCESS,
   BCRYPT_SALT_ROUNDS,
   DEFAULT_USER_ROLE,
-  parseCreateUserPayload,
+  interpretarSolicitudCrearUsuario,
 } from "@/lib/user-creation";
 
 function sanitizeUser<T extends { password: string; twoFactorSecret: string | null }>(user: T) {
@@ -42,8 +42,8 @@ async function validateWorkspaceIds(workspaceIds: string[]) {
  * Lista usuarios para el módulo administrativo sin exponer credenciales sensibles.
  */
 export async function GET() {
-  const session = await getAdminSession();
-  if (!session) return unauthorizedAdminResponse();
+  const session = await obtenerSesionAdministrador();
+  if (!session) return respuestaAdministradorNoAutorizado();
 
   const users = await prisma.user.findMany({
     include: {
@@ -64,8 +64,8 @@ export async function GET() {
  */
 // RF-01
 export async function POST(request: Request) {
-  const session = await getAdminSession();
-  if (!session) return unauthorizedAdminResponse();
+  const session = await obtenerSesionAdministrador();
+  if (!session) return respuestaAdministradorNoAutorizado();
 
   try {
     let requestBody: unknown;
@@ -75,7 +75,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "El cuerpo JSON de la solicitud no es válido." }, { status: 400 });
     }
 
-    const parsedPayload = parseCreateUserPayload(requestBody);
+    const parsedPayload = interpretarSolicitudCrearUsuario(requestBody);
     if (!parsedPayload.ok) {
       return NextResponse.json({ error: parsedPayload.error }, { status: 400 });
     }
@@ -124,7 +124,7 @@ export async function POST(request: Request) {
     });
 
     if (accessRole === ACCESS_ROLE_WEB_VIEWER && documentAccessMode === DOCUMENT_ACCESS_PASSWORD_SCOPED) {
-      await replaceUserPasswordGrants(newUser.id, workspaceIds, passwordGrantKeys);
+      await reemplazarPermisosContrasenaUsuario(newUser.id, workspaceIds, passwordGrantKeys);
     }
 
     const userWithGrants = await prisma.user.findUnique({

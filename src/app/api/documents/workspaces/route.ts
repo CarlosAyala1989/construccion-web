@@ -4,8 +4,8 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
-import { canUseWebDocuments, getAccessibleWorkspaces, getActiveRequestUser } from "@/lib/document-access";
-import { getWorkspaceProvider } from "@/lib/document-storage";
+import { obtenerEspaciosTrabajoAccesibles, obtenerUsuarioActivoSolicitud, puedeUsarDocumentosWeb } from "@/lib/document-access";
+import { obtenerProveedorEspacioTrabajo } from "@/lib/document-storage";
 
 // RF-18
 export async function GET() {
@@ -15,12 +15,12 @@ export async function GET() {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   }
 
-  const user = await getActiveRequestUser(session.user.id);
-  if (!user?.isActive || !canUseWebDocuments(user)) {
+  const user = await obtenerUsuarioActivoSolicitud(session.user.id);
+  if (!user?.isActive || !puedeUsarDocumentosWeb(user)) {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   }
 
-  const workspaces = await getAccessibleWorkspaces(user);
+  const workspaces = await obtenerEspaciosTrabajoAccesibles(user);
 
   return NextResponse.json(
     workspaces.map(workspace => ({
@@ -28,7 +28,7 @@ export async function GET() {
       name: workspace.name,
       cloudPath: workspace.cloudPath,
       cloudFolderId: workspace.cloudFolderId,
-      provider: getWorkspaceProvider(workspace),
+      provider: obtenerProveedorEspacioTrabajo(workspace),
     }))
   );
 }

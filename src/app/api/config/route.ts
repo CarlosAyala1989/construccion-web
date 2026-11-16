@@ -91,7 +91,7 @@ export async function PATCH(request: Request) {
     });
 
     return NextResponse.json(config);
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Error al actualizar configuración" }, { status: 500 });
   }
 }

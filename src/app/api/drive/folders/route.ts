@@ -3,6 +3,12 @@
  */
 import { NextResponse } from "next/server";
 
+type MetadatosCarpetaDrive = {
+  name: string;
+  mimeType: string;
+  parents?: string[];
+};
+
 // GET /api/drive/folders?parentId=xxx&token=xxx
 // Enumera las carpetas que contiene una carpeta superior de Google Drive.
 export async function GET(request: Request) {
@@ -36,7 +42,7 @@ export async function GET(request: Request) {
 
     const data = await res.json();
     return NextResponse.json({ folders: data.files || [] });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Error de conexión con Google Drive" }, { status: 500 });
   }
 }
@@ -51,7 +57,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Token y nombre requeridos" }, { status: 400 });
     }
 
-    const metadata: any = {
+    const metadata: MetadatosCarpetaDrive = {
       name,
       mimeType: "application/vnd.google-apps.folder",
     };
@@ -79,7 +85,7 @@ export async function POST(request: Request) {
 
     const folder = await res.json();
     return NextResponse.json({ folder }, { status: 201 });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Error al crear carpeta" }, { status: 500 });
   }
 }

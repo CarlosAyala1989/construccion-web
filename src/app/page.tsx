@@ -3,7 +3,7 @@
  * Componente principal page para la navegación y renderización de la aplicación.
  */
 
-import { AppIcon } from "@/components/AppIcon";
+import { IconoAplicacion } from "@/components/AppIcon";
 import { getSession, signIn } from "next-auth/react";
 import Script from "next/script";
 import { useRouter } from "next/navigation";
@@ -94,9 +94,9 @@ export default function LoginPage() {
         </div>
 
         <div className="login-story-footer" aria-label="Capacidades principales">
-          <span><AppIcon name="shield" /> Acceso protegido</span>
-          <span><AppIcon name="workspaces" /> Espacios organizados</span>
-          <span><AppIcon name="activity" /> Historial verificable</span>
+          <span><IconoAplicacion name="shield" /> Acceso protegido</span>
+          <span><IconoAplicacion name="workspaces" /> Espacios organizados</span>
+          <span><IconoAplicacion name="activity" /> Historial verificable</span>
         </div>
       </section>
 
@@ -108,7 +108,7 @@ export default function LoginPage() {
           <form className="form-stack" onSubmit={handleSubmit} noValidate>
             {error && (
               <div className="form-alert" role="alert" aria-live="polite">
-                <AppIcon name="alert" />
+                <IconoAplicacion name="alert" />
                 <span>{error}</span>
               </div>
             )}
@@ -150,7 +150,7 @@ export default function LoginPage() {
                   aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
                   aria-pressed={showPassword}
                 >
-                  <AppIcon name={showPassword ? "eyeOff" : "eye"} />
+                  <IconoAplicacion name={showPassword ? "eyeOff" : "eye"} />
                 </button>
               </div>
             </div>
@@ -182,7 +182,7 @@ export default function LoginPage() {
               </div>
             ) : (
               <div className="form-alert warning" role="status">
-                <AppIcon name="alert" />
+                <IconoAplicacion name="alert" />
                 <span>El acceso está pendiente de configuración por el administrador.</span>
               </div>
             )}

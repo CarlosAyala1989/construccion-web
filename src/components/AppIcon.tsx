@@ -1,7 +1,7 @@
 /**
- * Componente visual AppIcon: administra su presentación y eventos de usuario.
+ * Catálogo de iconos vectoriales usados por la interfaz de DocuZen.
  */
-type IconName =
+type NombreIcono =
   | "activity"
   | "alert"
   | "chevronRight"
@@ -21,7 +21,7 @@ type IconName =
   | "users"
   | "workspaces";
 
-const paths: Record<IconName, React.ReactNode> = {
+const trazos: Record<NombreIcono, React.ReactNode> = {
   activity: <><path d="M3 12h4l2.4-6 4.2 12 2.3-6H21" /></>,
   alert: <><path d="M12 3 2.8 19h18.4L12 3Z" /><path d="M12 9v4" /><path d="M12 16.5h.01" /></>,
   chevronRight: <path d="m9 18 6-6-6-6" />,
@@ -42,11 +42,11 @@ const paths: Record<IconName, React.ReactNode> = {
   workspaces: <><rect x="3" y="4" width="8" height="7" rx="1" /><rect x="13" y="4" width="8" height="7" rx="1" /><rect x="3" y="13" width="8" height="7" rx="1" /><rect x="13" y="13" width="8" height="7" rx="1" /></>,
 };
 
-/** Renderiza AppIcon y coordina su funcionamiento en la interfaz. */
-export function AppIcon({ name, className = "" }: { name: IconName; className?: string }) {
+/** Renderiza un icono decorativo sin exponerlo a lectores de pantalla. */
+export function IconoAplicacion({ name, className = "" }: { name: NombreIcono; className?: string }) {
   return (
     <svg aria-hidden="true" className={`app-icon ${className}`} viewBox="0 0 24 24">
-      {paths[name]}
+      {trazos[name]}
     </svg>
   );
 }

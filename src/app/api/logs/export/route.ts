@@ -5,6 +5,7 @@ import { NextResponse, NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
+import type { Prisma } from "@prisma/client";
 
 // GET /api/logs/export — Exporta las bitácoras de auditoría a CSV.
 export async function GET(request: NextRequest) {
@@ -21,7 +22,7 @@ export async function GET(request: NextRequest) {
   const dateFrom = searchParams.get("dateFrom");
   const dateTo = searchParams.get("dateTo");
 
-  const where: any = {};
+  const where: Prisma.AuditLogWhereInput = {};
   if (userId) where.userId = userId;
   if (status) where.status = status;
   if (workspaceId) where.workspaceId = workspaceId;

@@ -1,11 +1,11 @@
 "use client";
 /**
- * Componente visual Providers: administra su presentación y eventos de usuario.
+ * Proveedor cliente que comparte la sesión de NextAuth con la interfaz.
  */
 
 import { SessionProvider } from "next-auth/react";
 
-/** Renderiza Providers y coordina su funcionamiento en la interfaz. */
-export function Providers({ children }: { children: React.ReactNode }) {
+/** Limita el contexto de sesión al contenido de la aplicación. */
+export function ProveedoresSesion({ children }: { children: React.ReactNode }) {
   return <SessionProvider>{children}</SessionProvider>;
 }

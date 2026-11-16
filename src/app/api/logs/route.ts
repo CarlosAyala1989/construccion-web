@@ -5,6 +5,7 @@ import { NextResponse, NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
+import type { Prisma } from "@prisma/client";
 
 // GET /api/logs — Visor forense de bitácoras de auditoría con filtros.
 export async function GET(request: NextRequest) {
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest) {
   const limit = parseInt(searchParams.get("limit") || "50");
 
   // Construye la cláusula where de forma dinámica.
-  const where: any = {};
+  const where: Prisma.AuditLogWhereInput = {};
 
   if (userId) where.userId = userId;
   if (status) where.status = status;
@@ -79,7 +80,7 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json(log, { status: 201 });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Error al crear registro de auditoría" }, { status: 500 });
   }
 }

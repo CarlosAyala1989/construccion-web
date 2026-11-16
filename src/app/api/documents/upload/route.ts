@@ -4,10 +4,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
-import { getActiveRequestUser, getAuthorizedWorkspace, getUploadCredentialForUser } from "@/lib/document-access";
-import { getWorkspaceProvider, sanitizePdfFileName, writeLocalPdf } from "@/lib/document-storage";
+import { obtenerCredencialCargaUsuario, obtenerEspacioTrabajoAutorizado, obtenerUsuarioActivoSolicitud } from "@/lib/document-access";
+import { escribirPdfLocal, obtenerProveedorEspacioTrabajo, sanitizarNombreArchivoPdf } from "@/lib/document-storage";
 import { DRIVE_FOLDER_MIME_TYPE, getDriveAccessToken, getDriveFileMetadata, getGoogleDriveErrorStatus, isDriveItemWithinFolder, uploadDrivePdf } from "@/lib/google-drive";
-import { compressPdfForStorage, encryptPdfForStorage } from "@/lib/pdf-server";
+import { cifrarPdfParaAlmacenamiento, comprimirPdfParaAlmacenamiento } from "@/lib/pdf-server";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   }
 
-  const user = await getActiveRequestUser(session.user.id);
+  const user = await obtenerUsuarioActivoSolicitud(session.user.id);
   if (!user?.isActive || user.role !== "ADMIN") {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   }
@@ -36,19 +36,19 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "workspaceId y archivo PDF son requeridos" }, { status: 400 });
     }
 
-    const workspace = await getAuthorizedWorkspace(user, workspaceId);
+    const workspace = await obtenerEspacioTrabajoAutorizado(user, workspaceId);
     if (!workspace) {
       return NextResponse.json({ error: "No tienes acceso a este espacio" }, { status: 403 });
     }
 
-    const fileName = sanitizePdfFileName(file.name || "documento.pdf");
+    const fileName = sanitizarNombreArchivoPdf(file.name || "documento.pdf");
     const originalBuffer = Buffer.from(await file.arrayBuffer());
 
     if (originalBuffer.subarray(0, 4).toString("utf8") !== "%PDF") {
       return NextResponse.json({ error: "Solo se aceptan archivos PDF válidos." }, { status: 400 });
     }
 
-    const credential = await getUploadCredentialForUser(user, workspace, credentialKey);
+    const credential = await obtenerCredencialCargaUsuario(user, workspace, credentialKey);
     if (!credential?.password) {
       return NextResponse.json({ error: "No tienes permiso para usar esa contraseña de documento." }, { status: 403 });
     }
@@ -61,10 +61,10 @@ export async function POST(request: NextRequest) {
     });
     const compressionThresholdBytes = (config?.compressionThresholdMb || 10) * 1024 * 1024;
     const preparedPdf = config?.compressionEnabled && originalBuffer.byteLength > compressionThresholdBytes
-      ? await compressPdfForStorage(originalBuffer)
+      ? await comprimirPdfParaAlmacenamiento(originalBuffer)
       : { buffer: originalBuffer, compressed: false };
-    const encryptedPdf = await encryptPdfForStorage(preparedPdf.buffer, credential.password);
-    const provider = getWorkspaceProvider(workspace);
+    const encryptedPdf = await cifrarPdfParaAlmacenamiento(preparedPdf.buffer, credential.password);
+    const provider = obtenerProveedorEspacioTrabajo(workspace);
     let storedFile: { id: string; name: string; sha256?: string };
 
     if (provider === "GOOGLE_DRIVE") {
@@ -80,7 +80,7 @@ export async function POST(request: NextRequest) {
       }
       storedFile = await uploadDrivePdf(folderId, fileName, encryptedPdf, accessToken);
     } else if (provider === "LOCAL") {
-      storedFile = await writeLocalPdf(workspace, fileName, encryptedPdf, requestedFolderId);
+      storedFile = await escribirPdfLocal(workspace, fileName, encryptedPdf, requestedFolderId);
     } else {
       return NextResponse.json(
         { error: "Este espacio no tiene un repositorio web compatible configurado." },

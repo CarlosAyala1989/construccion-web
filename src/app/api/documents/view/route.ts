@@ -6,14 +6,14 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import {
   DOCUMENT_ACCESS_GLOBAL,
-  canUseWebDocuments,
-  getActiveRequestUser,
-  getAuthorizedWorkspace,
-  getCandidatePasswordsForUser,
+  obtenerContrasenasCandidatasUsuario,
+  obtenerEspacioTrabajoAutorizado,
+  obtenerUsuarioActivoSolicitud,
+  puedeUsarDocumentosWeb,
 } from "@/lib/document-access";
-import { getWorkspaceProvider, readLocalPdf } from "@/lib/document-storage";
+import { leerPdfLocal, obtenerProveedorEspacioTrabajo } from "@/lib/document-storage";
 import { DRIVE_SHA256_PROPERTY, downloadDriveFile, getDriveAccessToken, getDriveFileMetadata, getGoogleDriveErrorStatus, isDriveItemWithinFolder, verifyDriveFileSha256 } from "@/lib/google-drive";
-import { getPdfProcessingErrorStatus, renderPdfImagesForViewing } from "@/lib/pdf-server";
+import { obtenerEstadoErrorProcesamientoPdf, renderizarImagenesPdfParaVisualizacion } from "@/lib/pdf-server";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -26,8 +26,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   }
 
-  const user = await getActiveRequestUser(session.user.id);
-  if (!user?.isActive || !canUseWebDocuments(user)) {
+  const user = await obtenerUsuarioActivoSolicitud(session.user.id);
+  if (!user?.isActive || !puedeUsarDocumentosWeb(user)) {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   }
 
@@ -38,13 +38,13 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "workspaceId y fileId son requeridos" }, { status: 400 });
   }
 
-  const workspace = await getAuthorizedWorkspace(user, workspaceId);
+  const workspace = await obtenerEspacioTrabajoAutorizado(user, workspaceId);
   if (!workspace) {
     return NextResponse.json({ error: "No tienes acceso a este espacio" }, { status: 403 });
   }
 
   try {
-    const provider = getWorkspaceProvider(workspace);
+    const provider = obtenerProveedorEspacioTrabajo(workspace);
     let fileName = "documento.pdf";
     let encryptedPdf: Buffer;
 
@@ -65,7 +65,7 @@ export async function GET(request: NextRequest) {
       encryptedPdf = await downloadDriveFile(fileId, accessToken);
       verifyDriveFileSha256(encryptedPdf, metadata.appProperties?.[DRIVE_SHA256_PROPERTY]);
     } else if (provider === "LOCAL") {
-      const localFile = await readLocalPdf(workspace, fileId);
+      const localFile = await leerPdfLocal(workspace, fileId);
       fileName = localFile.name;
       encryptedPdf = localFile.buffer;
     } else {
@@ -75,12 +75,12 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const candidates = await getCandidatePasswordsForUser(user, workspace);
+    const candidates = await obtenerContrasenasCandidatasUsuario(user, workspace);
     if (user.role !== "ADMIN" && user.documentAccessMode !== DOCUMENT_ACCESS_GLOBAL && candidates.length === 0) {
       return NextResponse.json({ error: "No tienes contraseñas autorizadas para este espacio." }, { status: 403 });
     }
 
-    const rendered = await renderPdfImagesForViewing(encryptedPdf, candidates);
+    const rendered = await renderizarImagenesPdfParaVisualizacion(encryptedPdf, candidates);
 
     await prisma.auditLog.create({
       data: {
@@ -141,7 +141,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(
       { error: errorMessage || "Error al visualizar documento" },
-      { status: getGoogleDriveErrorStatus(error, getPdfProcessingErrorStatus(error)) }
+      { status: getGoogleDriveErrorStatus(error, obtenerEstadoErrorProcesamientoPdf(error)) }
     );
   }
 }

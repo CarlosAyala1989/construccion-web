@@ -7,7 +7,7 @@ import { mkdtemp, readFile, rm, writeFile } from "fs/promises";
 import os from "os";
 import path from "path";
 import { promisify } from "util";
-import type { CandidatePassword } from "@/lib/document-access";
+import type { ContrasenaCandidata } from "@/lib/document-access";
 
 const execFileAsync = promisify(execFile);
 const GHOSTSCRIPT_BIN = process.env.GHOSTSCRIPT_BIN || "gs";
@@ -29,28 +29,28 @@ const STANDARD_FONT_DATA_URL = path.join(process.cwd(), "node_modules", "pdfjs-d
 const CMAP_URL = path.join(process.cwd(), "node_modules", "pdfjs-dist", "cmaps", path.sep);
 
 /** Describe los campos y tipos de PDF rewrite result. */
-export type PdfRewriteResult = {
+export type ResultadoReescrituraPdf = {
   buffer: Buffer;
-  matched: CandidatePassword | null;
+  matched: ContrasenaCandidata | null;
 };
 
 /** Describe los campos y tipos de PDF image render result. */
-export type PdfImageRenderResult = {
+export type ResultadoRenderizadoImagenesPdf = {
   pages: Array<{
     pageNumber: number;
     buffer: Buffer;
   }>;
-  matched: CandidatePassword | null;
+  matched: ContrasenaCandidata | null;
 };
 
 /** Agrupa la lógica de PDF processing error y su estado asociado. */
-export class PdfProcessingError extends Error {
+export class ErrorProcesamientoPdf extends Error {
   status: number;
   code: string;
 
   constructor(message: string, status: number, code: string, cause?: unknown) {
     super(message);
-    this.name = "PdfProcessingError";
+    this.name = "ErrorProcesamientoPdf";
     this.status = status;
     this.code = code;
     this.cause = cause;
@@ -58,18 +58,18 @@ export class PdfProcessingError extends Error {
 }
 
 // RF-18 — Devuelve el código HTTP asociado al error de procesamiento PDF.
-export function getPdfProcessingErrorStatus(
+export function obtenerEstadoErrorProcesamientoPdf(
   error: unknown,
   fallbackStatus = HTTP_INTERNAL_SERVER_ERROR
 ) {
-  return error instanceof PdfProcessingError ? error.status : fallbackStatus;
+  return error instanceof ErrorProcesamientoPdf ? error.status : fallbackStatus;
 }
 
 // RF-18 — Prueba contraseñas autorizadas y garantiza la limpieza de temporales.
-export async function decryptPdfForViewing(
+export async function descifrarPdfParaVisualizacion(
   pdfBuffer: Buffer,
-  candidates: CandidatePassword[]
-): Promise<PdfRewriteResult> {
+  candidates: ContrasenaCandidata[]
+): Promise<ResultadoReescrituraPdf> {
   const tempDir = await mkdtemp(path.join(os.tmpdir(), "gobernanza-pdf-"));
 
   try {
@@ -95,10 +95,10 @@ export async function decryptPdfForViewing(
 }
 
 // RF-18 — Renderiza las páginas con una contraseña válida y devuelve sus imágenes.
-export async function renderPdfImagesForViewing(
+export async function renderizarImagenesPdfParaVisualizacion(
   pdfBuffer: Buffer,
-  candidates: CandidatePassword[]
-): Promise<PdfImageRenderResult> {
+  candidates: ContrasenaCandidata[]
+): Promise<ResultadoRenderizadoImagenesPdf> {
   const noPasswordPages = await tryRenderPdfToImages(pdfBuffer, null);
   if (noPasswordPages) {
     return { pages: noPasswordPages, matched: null };
@@ -111,7 +111,7 @@ export async function renderPdfImagesForViewing(
     }
   }
 
-  throw new PdfProcessingError(
+  throw new ErrorProcesamientoPdf(
     "No tienes una contraseña autorizada para abrir este PDF.",
     403,
     "pdf_password_not_authorized"
@@ -119,7 +119,7 @@ export async function renderPdfImagesForViewing(
 }
 
 // RF-20 — Cifra el PDF temporalmente y devuelve su contenido para almacenamiento.
-export async function encryptPdfForStorage(pdfBuffer: Buffer, password: string) {
+export async function cifrarPdfParaAlmacenamiento(pdfBuffer: Buffer, password: string) {
   if (!password) return pdfBuffer;
 
   const tempDir = await mkdtemp(path.join(os.tmpdir(), "gobernanza-pdf-"));
@@ -157,7 +157,7 @@ export async function encryptPdfForStorage(pdfBuffer: Buffer, password: string) 
 }
 
 // RF-15 — Usa el PDF original como alternativa si Ghostscript no logra comprimirlo.
-export async function compressPdfForStorage(pdfBuffer: Buffer) {
+export async function comprimirPdfParaAlmacenamiento(pdfBuffer: Buffer) {
   const tempDir = await mkdtemp(path.join(os.tmpdir(), "gobernanza-pdf-compress-"));
 
   try {
@@ -246,7 +246,7 @@ async function tryRenderPdfToImages(pdfBuffer: Buffer, password: string | null) 
 
     try {
       if (pdf.numPages > PDF_RENDER_MAX_PAGES) {
-        throw new PdfProcessingError(
+        throw new ErrorProcesamientoPdf(
           `El PDF tiene ${pdf.numPages} páginas. El visor web admite hasta ${PDF_RENDER_MAX_PAGES}.`,
           413,
           "pdf_too_many_pages"
@@ -283,9 +283,9 @@ async function tryRenderPdfToImages(pdfBuffer: Buffer, password: string | null) 
     }
   } catch (error) {
     if (isPdfPasswordError(error)) return null;
-    if (error instanceof PdfProcessingError) throw error;
+    if (error instanceof ErrorProcesamientoPdf) throw error;
 
-    throw new PdfProcessingError(
+    throw new ErrorProcesamientoPdf(
       "No se pudo renderizar el PDF en el servidor. Revisa que el archivo no esté corrupto " +
         "o use un cifrado no compatible.",
       HTTP_UNPROCESSABLE_ENTITY,

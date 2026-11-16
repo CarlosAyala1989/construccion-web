@@ -5,11 +5,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { prisma } from "../src/lib/prisma";
 import {
-  AccountStatusError,
-  changeUserAccountStatus,
-  getAccountStatusAuditAction,
-  getAccountStatusMessage,
-  parseAccountStatusPayload,
+  ErrorEstadoCuenta,
+  cambiarEstadoCuentaUsuario,
+  obtenerAccionAuditoriaEstadoCuenta,
+  obtenerMensajeEstadoCuenta,
+  interpretarSolicitudEstadoCuenta,
 } from "../src/lib/user-status";
 
 /** Define los datos de prueba usuario. */
@@ -83,13 +83,13 @@ function createUser(id: string, role = "EMPLOYEE"): TestUser {
 }
 
 test("unitaria valida el cuerpo y solo admite un booleano isActive", () => {
-  assert.deepEqual(parseAccountStatusPayload({ isActive: false }), {
+  assert.deepEqual(interpretarSolicitudEstadoCuenta({ isActive: false }), {
     ok: true,
     value: { isActive: false },
   });
-  assert.equal(parseAccountStatusPayload({ isActive: "false" }).ok, false);
-  assert.equal(parseAccountStatusPayload({ isActive: false, name: "Otro" }).ok, false);
-  assert.equal(parseAccountStatusPayload(null).ok, false);
+  assert.equal(interpretarSolicitudEstadoCuenta({ isActive: "false" }).ok, false);
+  assert.equal(interpretarSolicitudEstadoCuenta({ isActive: false, name: "Otro" }).ok, false);
+  assert.equal(interpretarSolicitudEstadoCuenta(null).ok, false);
 });
 
 test("integracion conserva la cuenta y audita la desactivacion", async () => {
@@ -97,7 +97,7 @@ test("integracion conserva la cuenta y audita la desactivacion", async () => {
   const restoreTransaction = replacePrismaTransaction(fixture.transaction);
 
   try {
-    const result = await changeUserAccountStatus({
+    const result = await cambiarEstadoCuentaUsuario({
       actorUserId: "admin-1",
       actorUserName: "Administración",
       targetUserId: "usuario-1",
@@ -119,7 +119,7 @@ test("funcional no registra una transicion cuando la cuenta ya esta desactivada"
   const restoreTransaction = replacePrismaTransaction(fixture.transaction);
 
   try {
-    const result = await changeUserAccountStatus({
+    const result = await cambiarEstadoCuentaUsuario({
       actorUserId: "admin-1",
       actorUserName: "Administración",
       targetUserId: "usuario-2",
@@ -143,7 +143,7 @@ test("rendimiento procesa doscientas cincuenta transiciones simuladas", async ()
 
   try {
     for (let index = 0; index < 250; index += 1) {
-      await changeUserAccountStatus({
+      await cambiarEstadoCuentaUsuario({
         actorUserId: "admin-1",
         actorUserName: "Administración",
         targetUserId: `usuario-${index}`,
@@ -164,13 +164,13 @@ test("aceptacion permite reactivar la misma identidad y preserva ambas auditoria
   const restoreTransaction = replacePrismaTransaction(fixture.transaction);
 
   try {
-    const deactivated = await changeUserAccountStatus({
+    const deactivated = await cambiarEstadoCuentaUsuario({
       actorUserId: "admin-1",
       actorUserName: "Administración",
       targetUserId: "usuario-3",
       requestedIsActive: false,
     });
-    const reactivated = await changeUserAccountStatus({
+    const reactivated = await cambiarEstadoCuentaUsuario({
       actorUserId: "admin-1",
       actorUserName: "Administración",
       targetUserId: "usuario-3",
@@ -182,9 +182,9 @@ test("aceptacion permite reactivar la misma identidad y preserva ambas auditoria
     assert.equal(fixture.users.get("usuario-3")?.isActive, true);
     assert.deepEqual(
       fixture.auditEntries.map(entry => entry.action),
-      [getAccountStatusAuditAction(false), getAccountStatusAuditAction(true)],
+      [obtenerAccionAuditoriaEstadoCuenta(false), obtenerAccionAuditoriaEstadoCuenta(true)],
     );
-    assert.match(getAccountStatusMessage(reactivated.user, true), /reactivada correctamente/);
+    assert.match(obtenerMensajeEstadoCuenta(reactivated.user, true), /reactivada correctamente/);
   } finally {
     restoreTransaction();
   }
@@ -196,13 +196,13 @@ test("integracion rechaza cambios de estado para cuentas administradoras", async
 
   try {
     await assert.rejects(
-      changeUserAccountStatus({
+      cambiarEstadoCuentaUsuario({
         actorUserId: "admin-1",
         actorUserName: "Administración",
         targetUserId: "admin-2",
         requestedIsActive: false,
       }),
-      error => error instanceof AccountStatusError && error.httpStatus === 400,
+      error => error instanceof ErrorEstadoCuenta && error.httpStatus === 400,
     );
     assert.equal(fixture.users.get("admin-2")?.isActive, true);
     assert.equal(fixture.auditEntries.length, 0);

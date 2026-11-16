@@ -43,7 +43,7 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json(newField, { status: 201 });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Error al crear campo de nomenclatura" }, { status: 500 });
   }
 }
@@ -67,7 +67,7 @@ export async function DELETE(request: Request) {
     await prisma.nomenclatureField.delete({ where: { id } });
 
     return NextResponse.json({ success: true });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Error al eliminar campo de nomenclatura" }, { status: 500 });
   }
 }

@@ -45,7 +45,7 @@ export async function GET(request: Request) {
       nomenclatures,
       syncedAt: new Date().toISOString(),
     });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Error al obtener configuración" }, { status: 500 });
   }
 }

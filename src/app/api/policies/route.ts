@@ -5,6 +5,7 @@ import { NextResponse, NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
+import type { Prisma } from "@prisma/client";
 
 /** Resuelve la petición HTTP GET de policies y devuelve el resultado o error correspondiente. */
 export async function GET(request: NextRequest) {
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const workspaceId = searchParams.get("workspaceId");
 
-  const where: any = {};
+  const where: Prisma.SecurityPolicyWhereInput = {};
   if (workspaceId) where.workspaceId = workspaceId;
 
   const policies = await prisma.securityPolicy.findMany({
@@ -66,7 +67,7 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json(newPolicy, { status: 201 });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Error al crear política de seguridad" }, { status: 500 });
   }
 }
@@ -101,7 +102,7 @@ export async function DELETE(request: Request) {
     });
 
     return NextResponse.json({ success: true });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Error al eliminar política" }, { status: 500 });
   }
 }

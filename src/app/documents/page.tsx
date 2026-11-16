@@ -3,7 +3,7 @@
  * Pantalla de navegación y consulta de documentos.
  */
 
-import { AppIcon } from "@/components/AppIcon";
+import { IconoAplicacion } from "@/components/AppIcon";
 import { signOut, useSession } from "next-auth/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -356,7 +356,7 @@ export default function DocumentsPage() {
                 disabled={!selectedWorkspaceId || isLoadingDocuments}
                 className="inline-flex items-center gap-2 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
               >
-                <AppIcon name="refresh" />
+                <IconoAplicacion name="refresh" />
                 {isLoadingDocuments ? "Actualizando…" : "Actualizar"}
               </button>
             </div>
@@ -405,7 +405,7 @@ export default function DocumentsPage() {
                   disabled={isUploading || !uploadFile || passwordOptions.length === 0 || selectedWorkspace?.provider === "UNSUPPORTED"}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:bg-indigo-300"
                 >
-                  <AppIcon name="upload" />
+                  <IconoAplicacion name="upload" />
                   {isUploading ? "Subiendo…" : "Proteger y subir"}
                 </button>
                 <p className="text-xs text-gray-500">
@@ -472,7 +472,7 @@ export default function DocumentsPage() {
                               onClick={() => handleOpenFolder(folder)}
                               className="flex items-center gap-2 text-left hover:text-indigo-700"
                             >
-                              <AppIcon name="folder" />
+                              <IconoAplicacion name="folder" />
                               <span>{folder.name}</span>
                             </button>
                           </td>
@@ -492,7 +492,7 @@ export default function DocumentsPage() {
                       {documents.map(file => (
                         <tr key={`file-${file.id}`} className="hover:bg-gray-50">
                           <td className="px-5 py-4 text-sm font-medium text-gray-900 max-w-sm truncate" title={file.name}>
-                            <AppIcon name="file" className="mr-2" />
+                            <IconoAplicacion name="file" className="mr-2" />
                             {file.name}
                           </td>
                           <td className="px-5 py-4 text-sm text-gray-500 whitespace-nowrap">{formatDate(file.modifiedTime)}</td>

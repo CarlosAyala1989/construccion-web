@@ -3,7 +3,7 @@
  * Interfaz de administración de page.tsx; gestiona sus datos e interacciones.
  */
 
-import { AppIcon } from "@/components/AppIcon";
+import { IconoAplicacion } from "@/components/AppIcon";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -95,7 +95,7 @@ export default function DashboardPage() {
         </div>
         <Link href="/documents" className="primary-button">
           Abrir documentos
-          <AppIcon name="chevronRight" />
+          <IconoAplicacion name="chevronRight" />
         </Link>
       </header>
 
@@ -104,7 +104,7 @@ export default function DashboardPage() {
           <article className="metric-card" key={metric.label}>
             <div className="metric-card-top">
               <span className="metric-card-label">{metric.label}</span>
-              <span className="metric-icon"><AppIcon name={metric.icon} /></span>
+              <span className="metric-icon"><IconoAplicacion name={metric.icon} /></span>
             </div>
             <p className="metric-card-value">{metric.value}</p>
             <p className="metric-card-note">{metric.note}</p>
@@ -168,12 +168,12 @@ function QuickLink({
 }) {
   return (
     <Link href={href} className="quick-link">
-      <span className="quick-link-icon"><AppIcon name={icon} /></span>
+      <span className="quick-link-icon"><IconoAplicacion name={icon} /></span>
       <span className="quick-link-copy">
         <strong>{title}</strong>
         <span>{description}</span>
       </span>
-      <AppIcon name="chevronRight" />
+      <IconoAplicacion name="chevronRight" />
     </Link>
   );
 }

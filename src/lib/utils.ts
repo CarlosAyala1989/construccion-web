@@ -6,7 +6,7 @@
 /**
  * Da formato localizado a una fecha recibida como cadena o como objeto Date.
  */
-export function formatDate(date: string | Date, options?: Intl.DateTimeFormatOptions): string {
+export function formatearFecha(date: string | Date, options?: Intl.DateTimeFormatOptions): string {
   const defaultOptions: Intl.DateTimeFormatOptions = {
     year: "numeric",
     month: "2-digit",
@@ -21,7 +21,7 @@ export function formatDate(date: string | Date, options?: Intl.DateTimeFormatOpt
 /**
  * Da formato abreviado a una fecha para mostrarla (por ejemplo, «11 may 2026, 14:23»).
  */
-export function formatDateShort(date: string | Date): string {
+export function formatearFechaCorta(date: string | Date): string {
   return new Date(date).toLocaleString("es-MX", {
     month: "short",
     day: "2-digit",
@@ -33,7 +33,7 @@ export function formatDateShort(date: string | Date): string {
 /**
  * Da formato a una fecha como AAAA-MM-DD para campos de entrada.
  */
-export function formatDateInput(date: string | Date): string {
+export function formatearFechaEntrada(date: string | Date): string {
   const d = new Date(date);
   return d.toISOString().split("T")[0];
 }
@@ -41,7 +41,7 @@ export function formatDateInput(date: string | Date): string {
 /**
  * Recorta una cadena a la longitud indicada y agrega «...» si fue truncada.
  */
-export function truncate(str: string, maxLength: number = 50): string {
+export function truncar(str: string, maxLength: number = 50): string {
   if (str.length <= maxLength) return str;
   return str.slice(0, maxLength) + "...";
 }
@@ -49,7 +49,7 @@ export function truncate(str: string, maxLength: number = 50): string {
 /**
  * Analiza JSON de forma segura sin propagar errores.
  */
-export function safeJsonParse<T = any>(jsonString: string, fallback: T | null = null): T | null {
+export function analizarJsonSeguro<T = unknown>(jsonString: string, fallback: T | null = null): T | null {
   try {
     return JSON.parse(jsonString) as T;
   } catch {
@@ -60,7 +60,7 @@ export function safeJsonParse<T = any>(jsonString: string, fallback: T | null = 
 /**
  * Genera una etiqueta de estado legible en español.
  */
-export function statusLabel(status: string): string {
+export function obtenerEtiquetaEstado(status: string): string {
   const labels: Record<string, string> = {
     SUCCESS: "Éxito",
     FAILURE: "Fallo",
@@ -74,7 +74,7 @@ export function statusLabel(status: string): string {
 /**
  * Convierte bytes a un tamaño de archivo legible.
  */
-export function formatFileSize(bytes: number): string {
+export function formatearTamanoArchivo(bytes: number): string {
   if (bytes === 0) return "0 B";
   const units = ["B", "KB", "MB", "GB"];
   const i = Math.floor(Math.log(bytes) / Math.log(1024));
@@ -84,14 +84,14 @@ export function formatFileSize(bytes: number): string {
 /**
  * Pone en mayúscula la primera letra de una cadena.
  */
-export function capitalize(str: string): string {
+export function capitalizar(str: string): string {
   return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase();
 }
 
 /**
  * Crea parámetros de consulta para una URL a partir de un objeto y excluye valores vacíos.
  */
-export function buildQueryParams(params: Record<string, string | number | undefined>): string {
+export function construirParametrosConsulta(params: Record<string, string | number | undefined>): string {
   const searchParams = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== "" && value !== null) {

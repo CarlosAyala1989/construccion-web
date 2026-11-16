@@ -5,8 +5,8 @@
 
 import { useState, useEffect } from "react";
 import Script from "next/script";
-import DriveFolderBrowser from "@/components/DriveFolderBrowser";
-import { AppIcon } from "@/components/AppIcon";
+import ExploradorCarpetasDrive from "@/components/DriveFolderBrowser";
+import { IconoAplicacion } from "@/components/AppIcon";
 
 /** Contrato de datos User utilizado por la pantalla. */
 type User = {
@@ -289,7 +289,7 @@ export default function WorkspacesPage() {
       <Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive" />
 
       {/* ── Modal del explorador de Google Drive ────── */}
-      <DriveFolderBrowser
+      <ExploradorCarpetasDrive
         isOpen={showDriveBrowser}
         onClose={() => {
           setShowDriveBrowser(false);
@@ -598,14 +598,14 @@ export default function WorkspacesPage() {
                   onClick={openFolderPicker}
                   className="relative -ml-px inline-flex items-center space-x-2 rounded-r-md border border-gray-300 bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                 >
-                  <AppIcon name="folder" />
+                  <IconoAplicacion name="folder" />
                   <span>Elegir carpeta</span>
                 </button>
               </div>
               {cloudPath && (
                 <div className="mt-2 flex items-center space-x-2">
                   <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${getPathBadge(cloudPath).color}`}>
-                    <AppIcon name={getPathBadge(cloudPath).icon} /> {getPathBadge(cloudPath).label}
+                    <IconoAplicacion name={getPathBadge(cloudPath).icon} /> {getPathBadge(cloudPath).label}
                   </span>
                   <span className="text-xs text-gray-500 truncate">{cloudPath.replace(/^(LOCAL:|Google Drive:|Dropbox:|Drive:)\s*/, "")}</span>
                 </div>
@@ -649,7 +649,7 @@ export default function WorkspacesPage() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${badge.color}`}>
-                        <AppIcon name={badge.icon} /> {badge.label}
+                        <IconoAplicacion name={badge.icon} /> {badge.label}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">

@@ -4,18 +4,18 @@
 import { NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getAdminSession, unauthorizedAdminResponse } from "@/lib/admin-session";
+import { obtenerSesionAdministrador, respuestaAdministradorNoAutorizado } from "@/lib/admin-session";
 import {
   ACCESS_ROLE_DESKTOP_SCANNER,
   ACCESS_ROLE_WEB_VIEWER,
   DOCUMENT_ACCESS_GLOBAL,
   DOCUMENT_ACCESS_PASSWORD_SCOPED,
-  replaceUserPasswordGrants,
+  reemplazarPermisosContrasenaUsuario,
 } from "@/lib/document-access";
 import {
-  AccountStatusError,
-  changeUserAccountStatus,
-  parseAccountStatusPayload,
+  ErrorEstadoCuenta,
+  cambiarEstadoCuentaUsuario,
+  interpretarSolicitudEstadoCuenta,
 } from "@/lib/user-status";
 
 /** Contrato de datos para UserUpdateRequest en esta ruta. */
@@ -32,8 +32,8 @@ type UserUpdateRequest = {
 
 /** Resuelve la petición HTTP PATCH de users/[id] y devuelve el resultado o error correspondiente. */
 export async function PATCH(request: Request, props: { params: Promise<{ id: string }> }) {
-  const session = await getAdminSession();
-  if (!session) return unauthorizedAdminResponse();
+  const session = await obtenerSesionAdministrador();
+  if (!session) return respuestaAdministradorNoAutorizado();
 
   const { id: userId } = await props.params;
 
@@ -52,12 +52,12 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
 
   try {
     if (Object.prototype.hasOwnProperty.call(data, "isActive")) {
-      const parsedStatus = parseAccountStatusPayload(data);
+      const parsedStatus = interpretarSolicitudEstadoCuenta(data);
       if (!parsedStatus.ok) {
         return NextResponse.json({ error: parsedStatus.error }, { status: 400 });
       }
 
-      const statusResult = await changeUserAccountStatus({
+      const statusResult = await cambiarEstadoCuentaUsuario({
         actorUserId: session.user.id,
         actorUserName: session.user.name,
         targetUserId: userId,
@@ -125,14 +125,14 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
       const nextAccessMode = updatedUser.documentAccessMode;
 
       if (nextAccessRole !== ACCESS_ROLE_WEB_VIEWER || nextAccessMode === DOCUMENT_ACCESS_GLOBAL) {
-        await replaceUserPasswordGrants(userId, nextWorkspaceIds, []);
+        await reemplazarPermisosContrasenaUsuario(userId, nextWorkspaceIds, []);
       } else if (passwordGrantKeys !== undefined) {
-        await replaceUserPasswordGrants(userId, nextWorkspaceIds, passwordGrantKeys);
+        await reemplazarPermisosContrasenaUsuario(userId, nextWorkspaceIds, passwordGrantKeys);
       } else if (workspaceIds !== undefined) {
         const existingGrantKeys = updatedUser.documentPasswordGrants
           .filter(grant => nextWorkspaceIds.includes(grant.workspaceId))
           .map(grant => grant.credentialKey);
-        await replaceUserPasswordGrants(userId, nextWorkspaceIds, existingGrantKeys);
+        await reemplazarPermisosContrasenaUsuario(userId, nextWorkspaceIds, existingGrantKeys);
       }
     }
 
@@ -155,7 +155,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
 
     return NextResponse.json(userWithGrants || updatedUser);
   } catch (error) {
-    if (error instanceof AccountStatusError) {
+    if (error instanceof ErrorEstadoCuenta) {
       return NextResponse.json({ error: error.message }, { status: error.httpStatus });
     }
 

@@ -4,8 +4,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
-import { canUseWebDocuments, getActiveRequestUser, getAuthorizedWorkspace } from "@/lib/document-access";
-import { getWorkspaceProvider, listLocalFolder } from "@/lib/document-storage";
+import { obtenerEspacioTrabajoAutorizado, obtenerUsuarioActivoSolicitud, puedeUsarDocumentosWeb } from "@/lib/document-access";
+import { listarCarpetaLocal, obtenerProveedorEspacioTrabajo } from "@/lib/document-storage";
 import { DRIVE_FOLDER_MIME_TYPE, getDriveAccessToken, getDriveFileMetadata, getGoogleDriveErrorStatus, isDriveItemWithinFolder, listDriveFolder } from "@/lib/google-drive";
 
 export const runtime = "nodejs";
@@ -18,8 +18,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   }
 
-  const user = await getActiveRequestUser(session.user.id);
-  if (!user?.isActive || !canUseWebDocuments(user)) {
+  const user = await obtenerUsuarioActivoSolicitud(session.user.id);
+  if (!user?.isActive || !puedeUsarDocumentosWeb(user)) {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   }
 
@@ -29,13 +29,13 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "workspaceId requerido" }, { status: 400 });
   }
 
-  const workspace = await getAuthorizedWorkspace(user, workspaceId);
+  const workspace = await obtenerEspacioTrabajoAutorizado(user, workspaceId);
   if (!workspace) {
     return NextResponse.json({ error: "No tienes acceso a este espacio" }, { status: 403 });
   }
 
   try {
-    const provider = getWorkspaceProvider(workspace);
+    const provider = obtenerProveedorEspacioTrabajo(workspace);
 
     if (provider === "GOOGLE_DRIVE") {
       const accessToken = await getDriveAccessToken(workspace.cloudRefreshToken || "");
@@ -70,7 +70,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (provider === "LOCAL") {
-      const listing = await listLocalFolder(workspace, requestedFolderId);
+      const listing = await listarCarpetaLocal(workspace, requestedFolderId);
       return NextResponse.json({
         workspace: { id: workspace.id, name: workspace.name, provider },
         ...listing,

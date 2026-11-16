@@ -47,7 +47,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
     });
 
     return NextResponse.json({ success: true, message: "Contraseña actualizada exitosamente." });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Error al resetear contraseña" }, { status: 500 });
   }
 }

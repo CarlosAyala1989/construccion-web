@@ -7,27 +7,27 @@ import os from "os";
 import path from "path";
 
 /** Describe los campos y tipos de documento proveedor. */
-export type DocumentProvider = "GOOGLE_DRIVE" | "LOCAL" | "UNSUPPORTED";
+export type ProveedorDocumento = "GOOGLE_DRIVE" | "LOCAL" | "UNSUPPORTED";
 
 /** Describe los campos y tipos de documento list elemento. */
-export type DocumentListItem = {
+export type ElementoListaDocumento = {
   id: string;
   name: string;
-  provider: DocumentProvider;
+  provider: ProveedorDocumento;
   size?: string;
   modifiedTime?: string;
 };
 
 /** Describe los campos y tipos de documento carpeta elemento. */
-export type DocumentFolderItem = {
+export type ElementoCarpetaDocumento = {
   id: string;
   name: string;
-  provider: DocumentProvider;
+  provider: ProveedorDocumento;
   modifiedTime?: string;
 };
 
 /** Obtiene espacio de trabajo proveedor dentro de documento almacenamiento. */
-export function getWorkspaceProvider(workspace: Pick<Workspace, "cloudPath" | "cloudFolderId" | "cloudRefreshToken">): DocumentProvider {
+export function obtenerProveedorEspacioTrabajo(workspace: Pick<Workspace, "cloudPath" | "cloudFolderId" | "cloudRefreshToken">): ProveedorDocumento {
   if (workspace.cloudPath.startsWith("Google Drive:") || workspace.cloudPath.startsWith("Drive:")) {
     return workspace.cloudFolderId && workspace.cloudRefreshToken ? "GOOGLE_DRIVE" : "UNSUPPORTED";
   }
@@ -40,13 +40,13 @@ export function getWorkspaceProvider(workspace: Pick<Workspace, "cloudPath" | "c
 }
 
 // RF-18
-export async function listLocalPdfs(workspace: Pick<Workspace, "cloudPath" | "name">): Promise<DocumentListItem[]> {
-  const listing = await listLocalFolder(workspace);
+export async function listarPdfLocales(workspace: Pick<Workspace, "cloudPath" | "name">): Promise<ElementoListaDocumento[]> {
+  const listing = await listarCarpetaLocal(workspace);
   return listing.files;
 }
 
 // RF-18
-export async function listLocalFolder(workspace: Pick<Workspace, "cloudPath" | "name">, folderId = "") {
+export async function listarCarpetaLocal(workspace: Pick<Workspace, "cloudPath" | "name">, folderId = "") {
   const rootDirectory = getLocalDocumentDirectory(workspace);
   await mkdir(rootDirectory, { recursive: true });
 
@@ -58,8 +58,8 @@ export async function listLocalFolder(workspace: Pick<Workspace, "cloudPath" | "
   }
 
   const entries = await readdir(directory, { withFileTypes: true });
-  const folders: DocumentFolderItem[] = [];
-  const files: DocumentListItem[] = [];
+  const folders: ElementoCarpetaDocumento[] = [];
+  const files: ElementoListaDocumento[] = [];
 
   await Promise.all(entries.map(async entry => {
     const relativePath = path.join(relativeDirectory, entry.name);
@@ -103,7 +103,7 @@ export async function listLocalFolder(workspace: Pick<Workspace, "cloudPath" | "
 }
 
 // RF-18
-export async function readLocalPdf(workspace: Pick<Workspace, "cloudPath" | "name">, fileId: string) {
+export async function leerPdfLocal(workspace: Pick<Workspace, "cloudPath" | "name">, fileId: string) {
   const relativePath = decodeLocalPathId(fileId);
   if (!relativePath.toLowerCase().endsWith(".pdf")) throw new Error("Documento inválido.");
 
@@ -117,13 +117,13 @@ export async function readLocalPdf(workspace: Pick<Workspace, "cloudPath" | "nam
 }
 
 /** Gestiona local PDF dentro de documento almacenamiento. */
-export async function writeLocalPdf(workspace: Pick<Workspace, "cloudPath" | "name">, fileName: string, buffer: Buffer, folderId = "") {
+export async function escribirPdfLocal(workspace: Pick<Workspace, "cloudPath" | "name">, fileName: string, buffer: Buffer, folderId = "") {
   const rootDirectory = getLocalDocumentDirectory(workspace);
   await mkdir(rootDirectory, { recursive: true });
   const relativeDirectory = folderId ? decodeLocalPathId(folderId) : "";
   const directory = await resolveLocalPath(rootDirectory, relativeDirectory);
 
-  const safeName = sanitizePdfFileName(fileName);
+  const safeName = sanitizarNombreArchivoPdf(fileName);
   const targetPath = await preventLocalCollision(directory, safeName);
   await writeFile(targetPath, buffer);
 
@@ -134,7 +134,7 @@ export async function writeLocalPdf(workspace: Pick<Workspace, "cloudPath" | "na
 }
 
 /** Gestiona PDF archivo nombre dentro de documento almacenamiento. */
-export function sanitizePdfFileName(fileName: string) {
+export function sanitizarNombreArchivoPdf(fileName: string) {
   const baseName = path.basename(fileName).replace(/[<>:"/\\|?*\x00-\x1F]/g, "_").trim() || `documento-${Date.now()}`;
   const withExtension = baseName.toLowerCase().endsWith(".pdf") ? baseName : `${baseName}.pdf`;
   return withExtension;

@@ -10,10 +10,10 @@ export const ACCESS_ROLE_WEB_VIEWER = "WEB_VIEWER";
 export const ACCESS_ROLE_DESKTOP_SCANNER = "DESKTOP_SCANNER";
 
 /** Describe los campos y tipos de solicitud usuario. */
-type RequestUser = Pick<User, "id" | "name" | "email" | "role" | "isActive" | "accessRole" | "documentAccessMode">;
+type UsuarioSolicitud = Pick<User, "id" | "name" | "email" | "role" | "isActive" | "accessRole" | "documentAccessMode">;
 
 /** Describe los campos y tipos de contraseña credential option. */
-export type PasswordCredentialOption = {
+export type OpcionCredencialContrasena = {
   credentialKey: string;
   workspaceId: string;
   workspaceName: string;
@@ -25,7 +25,7 @@ export type PasswordCredentialOption = {
 };
 
 /** Describe los campos y tipos de candidate contraseña. */
-export type CandidatePassword = {
+export type ContrasenaCandidata = {
   password: string;
   sourceType: "DEFAULT" | "POLICY";
   label: string;
@@ -35,17 +35,17 @@ export type CandidatePassword = {
 };
 
 /** Gestiona credential key dentro de documento acceso. */
-export function defaultCredentialKey(workspaceId: string) {
+export function crearClaveCredencialPredeterminada(workspaceId: string) {
   return `DEFAULT:${workspaceId}`;
 }
 
 /** Gestiona credential key dentro de documento acceso. */
-export function policyCredentialKey(workspaceId: string, policyId: string) {
+export function crearClaveCredencialPolitica(workspaceId: string, policyId: string) {
   return `POLICY:${workspaceId}:${policyId}`;
 }
 
 /** Obtiene active solicitud usuario dentro de documento acceso. */
-export async function getActiveRequestUser(userId: string): Promise<RequestUser | null> {
+export async function obtenerUsuarioActivoSolicitud(userId: string): Promise<UsuarioSolicitud | null> {
   return prisma.user.findUnique({
     where: { id: userId },
     select: {
@@ -61,12 +61,12 @@ export async function getActiveRequestUser(userId: string): Promise<RequestUser 
 }
 
 // RF-18
-export function canUseWebDocuments(user: RequestUser) {
+export function puedeUsarDocumentosWeb(user: UsuarioSolicitud) {
   return user.role === "ADMIN" || user.accessRole === ACCESS_ROLE_WEB_VIEWER;
 }
 
 // RF-18
-export async function getAccessibleWorkspaces(user: RequestUser) {
+export async function obtenerEspaciosTrabajoAccesibles(user: UsuarioSolicitud) {
   if (user.role === "ADMIN") {
     return prisma.workspace.findMany({
       orderBy: { name: "asc" },
@@ -98,7 +98,7 @@ export async function getAccessibleWorkspaces(user: RequestUser) {
 }
 
 /** Obtiene autorizado espacio de trabajo dentro de documento acceso. */
-export async function getAuthorizedWorkspace(user: RequestUser, workspaceId: string) {
+export async function obtenerEspacioTrabajoAutorizado(user: UsuarioSolicitud, workspaceId: string) {
   const where =
     user.role === "ADMIN"
       ? { id: workspaceId }
@@ -118,7 +118,7 @@ export async function getAuthorizedWorkspace(user: RequestUser, workspaceId: str
 }
 
 /** Obtiene contraseña opciones for espacios de trabajo dentro de documento acceso. */
-export async function getPasswordOptionsForWorkspaces(workspaceIds: string[]) {
+export async function obtenerOpcionesContrasenaEspacios(workspaceIds: string[]) {
   const uniqueWorkspaceIds = [...new Set(workspaceIds.filter(Boolean))];
   if (uniqueWorkspaceIds.length === 0) return [];
 
@@ -143,11 +143,11 @@ export async function getPasswordOptionsForWorkspaces(workspaceIds: string[]) {
     }),
   ]);
 
-  const options: PasswordCredentialOption[] = [];
+  const options: OpcionCredencialContrasena[] = [];
 
   for (const workspace of workspaces) {
     options.push({
-      credentialKey: defaultCredentialKey(workspace.id),
+      credentialKey: crearClaveCredencialPredeterminada(workspace.id),
       workspaceId: workspace.id,
       workspaceName: workspace.name,
       sourceType: "DEFAULT",
@@ -161,7 +161,7 @@ export async function getPasswordOptionsForWorkspaces(workspaceIds: string[]) {
       if (policy.workspaceId && policy.workspaceId !== workspace.id) continue;
 
       options.push({
-        credentialKey: policyCredentialKey(workspace.id, policy.id),
+        credentialKey: crearClaveCredencialPolitica(workspace.id, policy.id),
         workspaceId: workspace.id,
         workspaceName: workspace.name,
         sourceType: "POLICY",
@@ -173,18 +173,18 @@ export async function getPasswordOptionsForWorkspaces(workspaceIds: string[]) {
     }
   }
 
-  return options.sort(sortCredentialOptions);
+  return options.sort(ordenarOpcionesCredencial);
 }
 
 /** Construye permiso datos from keys dentro de documento acceso. */
-export async function buildGrantDataFromKeys(userId: string, workspaceIds: string[], credentialKeys: string[]) {
-  const allowedOptions = await getPasswordOptionsForWorkspaces(workspaceIds);
+export async function construirDatosPermisosDesdeClaves(userId: string, workspaceIds: string[], credentialKeys: string[]) {
+  const allowedOptions = await obtenerOpcionesContrasenaEspacios(workspaceIds);
   const allowedByKey = new Map(allowedOptions.map(option => [option.credentialKey, option]));
   const uniqueKeys = [...new Set(credentialKeys.filter(Boolean))];
 
   return uniqueKeys
     .map(key => allowedByKey.get(key))
-    .filter((option): option is PasswordCredentialOption => Boolean(option))
+    .filter((option): option is OpcionCredencialContrasena => Boolean(option))
     .map(option => ({
       userId,
       workspaceId: option.workspaceId,
@@ -196,8 +196,8 @@ export async function buildGrantDataFromKeys(userId: string, workspaceIds: strin
 }
 
 /** Gestiona usuario contraseña permisos dentro de documento acceso. */
-export async function replaceUserPasswordGrants(userId: string, workspaceIds: string[], credentialKeys: string[]) {
-  const grantData = await buildGrantDataFromKeys(userId, workspaceIds, credentialKeys);
+export async function reemplazarPermisosContrasenaUsuario(userId: string, workspaceIds: string[], credentialKeys: string[]) {
+  const grantData = await construirDatosPermisosDesdeClaves(userId, workspaceIds, credentialKeys);
 
   await prisma.$transaction([
     prisma.documentPasswordGrant.deleteMany({ where: { userId } }),
@@ -213,7 +213,7 @@ export async function replaceUserPasswordGrants(userId: string, workspaceIds: st
 }
 
 // RF-18
-export async function getCandidatePasswordsForUser(user: RequestUser, workspace: Workspace) {
+export async function obtenerContrasenasCandidatasUsuario(user: UsuarioSolicitud, workspace: Workspace) {
   const policies = await prisma.securityPolicy.findMany({
     where: {
       OR: [{ workspaceId: null }, { workspaceId: workspace.id }],
@@ -222,10 +222,10 @@ export async function getCandidatePasswordsForUser(user: RequestUser, workspace:
   });
 
   if (user.role === "ADMIN" || user.documentAccessMode === DOCUMENT_ACCESS_GLOBAL) {
-    return dedupeCandidates([
-      ...policies.map(policyToCandidate),
-      workspaceToCandidate(workspace),
-    ]).sort(sortCandidates);
+    return deduplicarCandidatas([
+      ...policies.map(convertirPoliticaEnCandidata),
+      convertirEspacioTrabajoEnCandidata(workspace),
+    ]).sort(ordenarCandidatas);
   }
 
   const grants = await prisma.documentPasswordGrant.findMany({
@@ -239,13 +239,13 @@ export async function getCandidatePasswordsForUser(user: RequestUser, workspace:
     },
   });
 
-  return dedupeCandidates(grantsToCandidates(grants)).sort(sortCandidates);
+  return deduplicarCandidatas(convertirPermisosEnCandidatas(grants)).sort(ordenarCandidatas);
 }
 
 // RF-20
-export async function getUploadCredentialForUser(user: RequestUser, workspace: Workspace, credentialKey: string | null) {
-  const options = await getPasswordOptionsForWorkspaces([workspace.id]);
-  const fallbackKey = defaultCredentialKey(workspace.id);
+export async function obtenerCredencialCargaUsuario(user: UsuarioSolicitud, workspace: Workspace, credentialKey: string | null) {
+  const options = await obtenerOpcionesContrasenaEspacios([workspace.id]);
+  const fallbackKey = crearClaveCredencialPredeterminada(workspace.id);
   const requestedKey = credentialKey || fallbackKey;
   const selectedOption = options.find(option => option.credentialKey === requestedKey);
 
@@ -291,7 +291,7 @@ export async function getUploadCredentialForUser(user: RequestUser, workspace: W
 }
 
 // RF-18
-function workspaceToCandidate(workspace: Pick<Workspace, "defaultPassword" | "id" | "name">): CandidatePassword {
+function convertirEspacioTrabajoEnCandidata(workspace: Pick<Workspace, "defaultPassword" | "id" | "name">): ContrasenaCandidata {
   return {
     password: workspace.defaultPassword,
     sourceType: "DEFAULT",
@@ -303,7 +303,7 @@ function workspaceToCandidate(workspace: Pick<Workspace, "defaultPassword" | "id
 }
 
 // RF-18
-function policyToCandidate(policy: Pick<SecurityPolicy, "id" | "password" | "type" | "target" | "priority">): CandidatePassword {
+function convertirPoliticaEnCandidata(policy: Pick<SecurityPolicy, "id" | "password" | "type" | "target" | "priority">): ContrasenaCandidata {
   return {
     password: policy.password,
     sourceType: "POLICY",
@@ -315,32 +315,32 @@ function policyToCandidate(policy: Pick<SecurityPolicy, "id" | "password" | "typ
 }
 
 // RF-18
-function grantsToCandidates(
+function convertirPermisosEnCandidatas(
   grants: Array<DocumentPasswordGrant & { securityPolicy: SecurityPolicy | null; workspace: Workspace }>
 ) {
   return grants
     .map(grant => {
       if (grant.sourceType === "DEFAULT") {
-        return workspaceToCandidate(grant.workspace);
+        return convertirEspacioTrabajoEnCandidata(grant.workspace);
       }
 
       if (grant.securityPolicy) {
-        return policyToCandidate(grant.securityPolicy);
+        return convertirPoliticaEnCandidata(grant.securityPolicy);
       }
 
       return null;
     })
-    .filter((candidate): candidate is CandidatePassword => Boolean(candidate));
+    .filter((candidate): candidate is ContrasenaCandidata => Boolean(candidate));
 }
 
 // RF-18
-function dedupeCandidates(candidates: CandidatePassword[]) {
-  const byPassword = new Map<string, CandidatePassword>();
+function deduplicarCandidatas(candidates: ContrasenaCandidata[]) {
+  const byPassword = new Map<string, ContrasenaCandidata>();
 
   for (const candidate of candidates) {
     if (!candidate.password) continue;
     const existing = byPassword.get(candidate.password);
-    if (!existing || sortCandidates(candidate, existing) < 0) {
+    if (!existing || ordenarCandidatas(candidate, existing) < 0) {
       byPassword.set(candidate.password, candidate);
     }
   }
@@ -349,13 +349,13 @@ function dedupeCandidates(candidates: CandidatePassword[]) {
 }
 
 /** Gestiona credential opciones dentro de documento acceso. */
-function sortCredentialOptions(a: PasswordCredentialOption, b: PasswordCredentialOption) {
+function ordenarOpcionesCredencial(a: OpcionCredencialContrasena, b: OpcionCredencialContrasena) {
   if (a.workspaceName !== b.workspaceName) return a.workspaceName.localeCompare(b.workspaceName);
   return sortByPolicyPriority(a.policyType, a.priority, b.policyType, b.priority);
 }
 
 // RF-18
-function sortCandidates(a: CandidatePassword, b: CandidatePassword) {
+function ordenarCandidatas(a: ContrasenaCandidata, b: ContrasenaCandidata) {
   return sortByPolicyPriority(a.policyType, a.priority, b.policyType, b.priority);
 }
 

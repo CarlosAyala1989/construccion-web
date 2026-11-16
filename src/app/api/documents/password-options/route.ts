@@ -6,10 +6,10 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import {
   DOCUMENT_ACCESS_GLOBAL,
-  canUseWebDocuments,
-  getActiveRequestUser,
-  getAuthorizedWorkspace,
-  getPasswordOptionsForWorkspaces,
+  obtenerEspacioTrabajoAutorizado,
+  obtenerOpcionesContrasenaEspacios,
+  obtenerUsuarioActivoSolicitud,
+  puedeUsarDocumentosWeb,
 } from "@/lib/document-access";
 import { prisma } from "@/lib/prisma";
 
@@ -21,8 +21,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   }
 
-  const user = await getActiveRequestUser(session.user.id);
-  if (!user?.isActive || !canUseWebDocuments(user)) {
+  const user = await obtenerUsuarioActivoSolicitud(session.user.id);
+  if (!user?.isActive || !puedeUsarDocumentosWeb(user)) {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   }
 
@@ -31,12 +31,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "workspaceId requerido" }, { status: 400 });
   }
 
-  const workspace = await getAuthorizedWorkspace(user, workspaceId);
+  const workspace = await obtenerEspacioTrabajoAutorizado(user, workspaceId);
   if (!workspace) {
     return NextResponse.json({ error: "No tienes acceso a este espacio" }, { status: 403 });
   }
 
-  const options = await getPasswordOptionsForWorkspaces([workspace.id]);
+  const options = await obtenerOpcionesContrasenaEspacios([workspace.id]);
 
   if (user.role === "ADMIN" || user.documentAccessMode === DOCUMENT_ACCESS_GLOBAL) {
     return NextResponse.json(options);

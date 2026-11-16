@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
-import { ACCESS_ROLE_WEB_VIEWER, DOCUMENT_ACCESS_PASSWORD_SCOPED, defaultCredentialKey } from "@/lib/document-access";
+import { ACCESS_ROLE_WEB_VIEWER, DOCUMENT_ACCESS_PASSWORD_SCOPED, crearClaveCredencialPredeterminada } from "@/lib/document-access";
 import { getDriveAccessToken, getGoogleDriveErrorStatus } from "@/lib/google-drive";
 
 /** Procesa PATCH para workspaces/[id] y produce la respuesta HTTP. */
@@ -117,7 +117,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
             data: {
               userId: user.id,
               workspaceId: id,
-              credentialKey: defaultCredentialKey(id),
+              credentialKey: crearClaveCredencialPredeterminada(id),
               sourceType: "DEFAULT",
               label: `Predeterminada de ${updatedWorkspace.name}`,
             },

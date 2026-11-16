@@ -7,10 +7,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import {
-  listLocalFolder,
-  readLocalPdf,
-  sanitizePdfFileName,
-  writeLocalPdf,
+  listarCarpetaLocal,
+  leerPdfLocal,
+  sanitizarNombreArchivoPdf,
+  escribirPdfLocal,
 } from "../src/lib/document-storage";
 
 /** Define los datos de local espacio de trabajo. */
@@ -35,8 +35,8 @@ async function createWorkspaceFixture() {
 }
 
 test("unitaria limpia caracteres no validos y conserva la extension PDF", () => {
-  assert.equal(sanitizePdfFileName("carpeta/acta:2026?.PDF"), "acta_2026_.PDF");
-  assert.equal(sanitizePdfFileName("sin-extension"), "sin-extension.pdf");
+  assert.equal(sanitizarNombreArchivoPdf("carpeta/acta:2026?.PDF"), "acta_2026_.PDF");
+  assert.equal(sanitizarNombreArchivoPdf("sin-extension"), "sin-extension.pdf");
 });
 
 test("integracion escribe, lee y lista un documento local", async () => {
@@ -44,9 +44,9 @@ test("integracion escribe, lee y lista un documento local", async () => {
 
   try {
     const content = Buffer.from("contenido del PDF");
-    const stored = await writeLocalPdf(fixture.workspace, "acta.pdf", content);
-    const read = await readLocalPdf(fixture.workspace, stored.id);
-    const listing = await listLocalFolder(fixture.workspace);
+    const stored = await escribirPdfLocal(fixture.workspace, "acta.pdf", content);
+    const read = await leerPdfLocal(fixture.workspace, stored.id);
+    const listing = await listarCarpetaLocal(fixture.workspace);
 
     assert.equal(read.name, "acta.pdf");
     assert.deepEqual(read.buffer, content);
@@ -64,10 +64,10 @@ test("funcional agrega el sufijo v2 y mantiene ambos contenidos", async () => {
   const fixture = await createWorkspaceFixture();
 
   try {
-    const first = await writeLocalPdf(fixture.workspace, "contrato.pdf", Buffer.from("original"));
-    const second = await writeLocalPdf(fixture.workspace, "contrato.pdf", Buffer.from("duplicado"));
-    const firstContent = await readLocalPdf(fixture.workspace, first.id);
-    const secondContent = await readLocalPdf(fixture.workspace, second.id);
+    const first = await escribirPdfLocal(fixture.workspace, "contrato.pdf", Buffer.from("original"));
+    const second = await escribirPdfLocal(fixture.workspace, "contrato.pdf", Buffer.from("duplicado"));
+    const firstContent = await leerPdfLocal(fixture.workspace, first.id);
+    const secondContent = await leerPdfLocal(fixture.workspace, second.id);
 
     assert.equal(first.name, "contrato.pdf");
     assert.equal(second.name, "contrato_v2.pdf");
@@ -85,7 +85,7 @@ test("rendimiento almacena doscientos cincuenta archivos distintos", async () =>
   try {
     const files = await Promise.all(
       Array.from({ length: 250 }, (_, index) =>
-        writeLocalPdf(
+        escribirPdfLocal(
           fixture.workspace,
           `folio-${index}.pdf`,
           Buffer.from(`contenido-${index}`),
@@ -108,13 +108,13 @@ test("aceptacion preserva las tres versiones con el mismo nombre", async () => {
     const documents: Array<{ id: string; name: string }> = [];
     for (const version of ["version 1", "version 2", "version 3"]) {
       documents.push(
-        await writeLocalPdf(fixture.workspace, "resolucion.pdf", Buffer.from(version)),
+        await escribirPdfLocal(fixture.workspace, "resolucion.pdf", Buffer.from(version)),
       );
     }
     const names = documents.map(document => document.name).sort();
     const contents = await Promise.all(
       documents.map(async document => {
-        const stored = await readLocalPdf(fixture.workspace, document.id);
+        const stored = await leerPdfLocal(fixture.workspace, document.id);
         return stored.buffer.toString("utf8");
       }),
     );
@@ -134,7 +134,7 @@ test("integracion rechaza una ruta codificada fuera del espacio local", async ()
     await writeFile(path.join(fixture.basePath, "fuera.pdf"), "archivo fuera del espacio");
     const outsideFileId = Buffer.from("../fuera.pdf", "utf8").toString("base64url");
 
-    await assert.rejects(readLocalPdf(fixture.workspace, outsideFileId));
+    await assert.rejects(leerPdfLocal(fixture.workspace, outsideFileId));
   } finally {
     await fixture.cleanup();
   }

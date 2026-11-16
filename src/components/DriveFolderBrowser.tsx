@@ -1,9 +1,9 @@
 "use client";
 /**
- * Componente visual DriveFolderBrowser: administra su presentación y eventos de usuario.
+ * Explorador de carpetas de Google Drive usado al configurar un espacio de trabajo.
  */
 
-import { AppIcon } from "@/components/AppIcon";
+import { IconoAplicacion } from "@/components/AppIcon";
 import { useState, useEffect, useCallback } from "react";
 
 // ─── Tipos ────────────────────────────────────────────
@@ -75,7 +75,7 @@ type DriveFoldersResponse = ApiErrorResponse & {
 };
 
 // ─── Componente ───────────────────────────────────────
-export default function DriveFolderBrowser({ isOpen, onClose, onSelect, clientId }: Props) {
+export default function ExploradorCarpetasDrive({ isOpen, onClose, onSelect, clientId }: Props) {
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [refreshToken, setRefreshToken] = useState<string | null>(null);
   const [folders, setFolders] = useState<DriveFolder[]>([]);
@@ -367,7 +367,7 @@ export default function DriveFolderBrowser({ isOpen, onClose, onSelect, clientId
               {/* Campo para crear una carpeta */}
               {showNewFolder && (
                 <div className="px-4 py-3 bg-blue-50 border-b flex items-center gap-2 flex-shrink-0">
-                  <AppIcon name="folder" />
+                  <IconoAplicacion name="folder" />
                   <input
                     type="text"
                     value={newFolderName}
@@ -412,7 +412,7 @@ export default function DriveFolderBrowser({ isOpen, onClose, onSelect, clientId
                   </div>
                 ) : folders.length === 0 ? (
                   <div className="text-center py-12">
-                    <div className="mb-3 flex justify-center text-gray-400"><AppIcon name="folder" /></div>
+                    <div className="mb-3 flex justify-center text-gray-400"><IconoAplicacion name="folder" /></div>
                     <p className="text-sm text-gray-500">No hay carpetas aquí.</p>
                     <p className="text-xs text-gray-400 mt-1">Puedes crear una nueva con el botón de arriba.</p>
                   </div>
@@ -429,7 +429,7 @@ export default function DriveFolderBrowser({ isOpen, onClose, onSelect, clientId
                         onClick={() => setSelectedFolder(selectedFolder?.id === folder.id ? null : folder)}
                         onDoubleClick={() => navigateToFolder(folder)}
                       >
-                        <span className="text-blue-600 flex-shrink-0"><AppIcon name="folder" /></span>
+                        <span className="text-blue-600 flex-shrink-0"><IconoAplicacion name="folder" /></span>
                         <span className="text-sm text-gray-800 flex-1 truncate font-medium">
                           {folder.name}
                         </span>

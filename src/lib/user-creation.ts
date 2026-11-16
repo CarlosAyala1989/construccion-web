@@ -18,8 +18,8 @@ export const AUDIT_STATUS_SUCCESS = "SUCCESS";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** Define los datos de create usuario payload. */
-export type CreateUserPayload = {
+/** Datos internos validados para crear una cuenta de usuario. */
+export type SolicitudCrearUsuario = {
   name: string;
   email: string;
   password: string;
@@ -29,18 +29,18 @@ export type CreateUserPayload = {
   passwordGrantKeys: string[];
 };
 
-/** Define los datos de parse result. */
-type ParseResult =
-  | { ok: true; value: CreateUserPayload }
+/** Resultado discriminado de interpretar la solicitud de creación. */
+type ResultadoInterpretacion =
+  | { ok: true; value: SolicitudCrearUsuario }
   | { ok: false; error: string };
 
-/** Comprueba record en usuario creation. */
-function isRecord(value: unknown): value is Record<string, unknown> {
+/** Comprueba que el valor sea un objeto JSON ordinario. */
+function esRegistro(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** Interpreta string array en usuario creation. */
-function parseStringArray(
+/** Normaliza una lista externa de identificadores sin duplicados. */
+function interpretarArregloCadenas(
   value: unknown,
   fieldName: string
 ): { ok: true; value: string[] } | { ok: false; error: string } {
@@ -53,9 +53,9 @@ function parseStringArray(
   return { ok: true, value: [...new Set(value.map(item => item.trim()))] };
 }
 
-/** Interpreta create usuario payload en usuario creation. */
-export function parseCreateUserPayload(input: unknown): ParseResult {
-  if (!isRecord(input)) {
+/** Valida el contrato externo y produce datos internos seguros. */
+export function interpretarSolicitudCrearUsuario(input: unknown): ResultadoInterpretacion {
+  if (!esRegistro(input)) {
     return { ok: false, error: "El cuerpo de la solicitud no es válido." };
   }
 
@@ -79,10 +79,10 @@ export function parseCreateUserPayload(input: unknown): ParseResult {
     return { ok: false, error: "El modo de acceso documental no es válido." };
   }
 
-  const workspaceIds = parseStringArray(input.workspaceIds, "workspaceIds");
+  const workspaceIds = interpretarArregloCadenas(input.workspaceIds, "workspaceIds");
   if (!workspaceIds.ok) return workspaceIds;
 
-  const passwordGrantKeys = parseStringArray(input.passwordGrantKeys, "passwordGrantKeys");
+  const passwordGrantKeys = interpretarArregloCadenas(input.passwordGrantKeys, "passwordGrantKeys");
   if (!passwordGrantKeys.ok) return passwordGrantKeys;
 
   return {
