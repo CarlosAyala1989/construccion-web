@@ -430,8 +430,8 @@ export async function obtenerCredencialesGoogle(): Promise<CredencialesGoogle> {
 
   if (!config?.cloudCredentials) return envCredentials;
 
+  const plaintext = descifrarCampoSecreto("Config", "cloudCredentials", config.id, config.cloudCredentials);
   try {
-    const plaintext = descifrarCampoSecreto("Config", "cloudCredentials", config.id, config.cloudCredentials);
     const parsed = JSON.parse(plaintext || "");
     const storedCredentials = {
       clientId: String(parsed.clientId || "").trim(),

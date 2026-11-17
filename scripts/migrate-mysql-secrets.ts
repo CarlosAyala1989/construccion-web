@@ -8,6 +8,16 @@ import {
 if (process.env.DOCUZEN_SECRET_MIGRATION_ENV !== "QA") {
   throw new Error("Migración bloqueada: define DOCUZEN_SECRET_MIGRATION_ENV=QA de forma explícita.");
 }
+const expectedDatabase = String(process.env.DOCUZEN_SECRET_MIGRATION_DATABASE || "").trim();
+let configuredDatabase = "";
+try {
+  configuredDatabase = new URL(process.env.DATABASE_URL || "").pathname.replace(/^\//, "");
+} catch {
+  throw new Error("DATABASE_URL no es válida.");
+}
+if (!expectedDatabase || configuredDatabase !== expectedDatabase) {
+  throw new Error("Migración bloqueada: la base de datos no coincide con DOCUZEN_SECRET_MIGRATION_DATABASE.");
+}
 
 const prisma = new PrismaClient();
 const counts = { users: 0, workspaces: 0, policies: 0, configs: 0 };
