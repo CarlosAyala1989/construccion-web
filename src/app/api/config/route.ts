@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
 import { opcionesAutenticacion } from "@/lib/auth";
+import { interpretarActualizacionConfiguracion } from "@/lib/request-validation";
 
 // GET /api/config — Obtiene la configuración actual del sistema.
 export async function GET() {
@@ -40,7 +41,17 @@ export async function PATCH(request: Request) {
   }
 
   try {
-    const data = await request.json();
+    let requestBody: unknown;
+    try {
+      requestBody = await request.json();
+    } catch {
+      return NextResponse.json({ error: "El cuerpo JSON de la solicitud no es v\u00e1lido." }, { status: 400 });
+    }
+    const parsedPayload = interpretarActualizacionConfiguracion(requestBody);
+    if (!parsedPayload.ok) {
+      return NextResponse.json({ error: parsedPayload.error }, { status: 400 });
+    }
+    const data = parsedPayload.value;
     const {
       compressionEnabled,
       compressionThresholdMb,

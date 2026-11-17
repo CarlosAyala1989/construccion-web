@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
 import { opcionesAutenticacion } from "@/lib/auth";
+import { interpretarNuevaNomenclatura } from "@/lib/request-validation";
 
 // GET /api/nomenclatures — Enumera todos los campos de nomenclatura.
 export async function GET() {
@@ -30,15 +31,24 @@ export async function POST(request: Request) {
   }
 
   try {
-    const data = await request.json();
-    const { fieldName, fieldOrder, isRequired, separator } = data;
+    let requestBody: unknown;
+    try {
+      requestBody = await request.json();
+    } catch {
+      return NextResponse.json({ error: "El cuerpo JSON de la solicitud no es v\u00e1lido." }, { status: 400 });
+    }
+    const parsedPayload = interpretarNuevaNomenclatura(requestBody);
+    if (!parsedPayload.ok) {
+      return NextResponse.json({ error: parsedPayload.error }, { status: 400 });
+    }
+    const { fieldName, fieldOrder, isRequired, separator } = parsedPayload.value;
 
     const newField = await prisma.nomenclatureField.create({
       data: {
         fieldName,
-        fieldOrder: fieldOrder ?? 0,
-        isRequired: isRequired ?? true,
-        separator: separator ?? "_",
+        fieldOrder,
+        isRequired,
+        separator,
       }
     });
 

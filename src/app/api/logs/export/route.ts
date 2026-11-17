@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
 import { opcionesAutenticacion } from "@/lib/auth";
 import type { Prisma } from "@prisma/client";
+import { construirCsv } from "@/lib/csv";
 
 // GET /api/logs/export — Exporta las bitácoras de auditoría a CSV.
 export async function GET(request: NextRequest) {
@@ -49,12 +50,12 @@ export async function GET(request: NextRequest) {
     log.createdAt.toISOString(),
     log.userName || log.userId || "Sistema",
     log.action,
-    `"${(log.details || "").replace(/"/g, '""')}"`,
+    log.details || "",
     log.status,
     log.workspace?.name || "N/A",
   ]);
 
-  const csv = [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
+  const csv = construirCsv([headers, ...rows]);
 
   return new NextResponse(csv, {
     headers: {

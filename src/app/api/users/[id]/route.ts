@@ -6,29 +6,17 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { obtenerSesionAdministrador, respuestaAdministradorNoAutorizado } from "@/lib/admin-session";
 import {
-  ROL_ACCESO_ESCANER_ESCRITORIO,
   ROL_ACCESO_VISOR_WEB,
   ACCESO_DOCUMENTOS_GLOBAL,
-  ACCESO_DOCUMENTOS_POR_CONTRASENA,
+  obtenerOpcionesContrasenaEspacios,
   reemplazarPermisosContrasenaUsuario,
 } from "@/lib/document-access";
+import { interpretarActualizacionUsuario } from "@/lib/request-validation";
 import {
   ErrorEstadoCuenta,
   cambiarEstadoCuentaUsuario,
   interpretarSolicitudEstadoCuenta,
 } from "@/lib/user-status";
-
-/** Contrato de datos para SolicitudActualizacionUsuario en esta ruta. */
-type SolicitudActualizacionUsuario = {
-  isActive?: boolean;
-  name?: string;
-  email?: string;
-  role?: string;
-  accessRole?: string;
-  workspaceIds?: string[];
-  documentAccessMode?: string;
-  passwordGrantKeys?: string[];
-};
 
 /** Resuelve la petición HTTP PATCH de users/[id] y devuelve el resultado o error correspondiente. */
 export async function PATCH(request: Request, props: { params: Promise<{ id: string }> }) {
@@ -48,11 +36,9 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
     return NextResponse.json({ error: "El cuerpo de la solicitud no es válido." }, { status: 400 });
   }
 
-  const data = requestBody as SolicitudActualizacionUsuario;
-
   try {
-    if (Object.prototype.hasOwnProperty.call(data, "isActive")) {
-      const parsedStatus = interpretarSolicitudEstadoCuenta(data);
+    if (Object.prototype.hasOwnProperty.call(requestBody, "isActive")) {
+      const parsedStatus = interpretarSolicitudEstadoCuenta(requestBody);
       if (!parsedStatus.ok) {
         return NextResponse.json({ error: parsedStatus.error }, { status: 400 });
       }
@@ -67,6 +53,12 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
       return NextResponse.json(statusResult);
     }
 
+    const parsedPayload = interpretarActualizacionUsuario(requestBody);
+    if (!parsedPayload.ok) {
+      return NextResponse.json({ error: parsedPayload.error }, { status: 400 });
+    }
+    const data = parsedPayload.value;
+
     const {
       name,
       email,
@@ -77,18 +69,35 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
       passwordGrantKeys,
     } = data;
 
+    let validatedWorkspaceIds = workspaceIds;
+    if (workspaceIds !== undefined) {
+      const existingWorkspaces = await prisma.workspace.count({ where: { id: { in: workspaceIds } } });
+      if (existingWorkspaces !== workspaceIds.length) {
+        return NextResponse.json({ error: "Uno o m\u00e1s espacios de trabajo no existen." }, { status: 400 });
+      }
+    } else if (passwordGrantKeys !== undefined) {
+      const currentUser = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { workspaces: { select: { id: true } } },
+      });
+      if (!currentUser) return NextResponse.json({ error: "El usuario no existe." }, { status: 404 });
+      validatedWorkspaceIds = currentUser.workspaces.map(workspace => workspace.id);
+    }
+
+    if (passwordGrantKeys !== undefined) {
+      const validOptions = await obtenerOpcionesContrasenaEspacios(validatedWorkspaceIds ?? []);
+      const validKeys = new Set(validOptions.map(option => option.credentialKey));
+      if (passwordGrantKeys.some(key => !validKeys.has(key))) {
+        return NextResponse.json({ error: "Uno o m\u00e1s permisos de contrase\u00f1a no son v\u00e1lidos." }, { status: 400 });
+      }
+    }
+
     const userUpdateData: Prisma.UserUpdateInput = {};
     if (name !== undefined) userUpdateData.name = name;
     if (email !== undefined) userUpdateData.email = email;
     if (role !== undefined) userUpdateData.role = role;
-    if (accessRole !== undefined) {
-      userUpdateData.accessRole =
-        accessRole === ROL_ACCESO_VISOR_WEB ? ROL_ACCESO_VISOR_WEB : ROL_ACCESO_ESCANER_ESCRITORIO;
-    }
-    if (documentAccessMode !== undefined) {
-      userUpdateData.documentAccessMode =
-        documentAccessMode === ACCESO_DOCUMENTOS_GLOBAL ? ACCESO_DOCUMENTOS_GLOBAL : ACCESO_DOCUMENTOS_POR_CONTRASENA;
-    }
+    if (accessRole !== undefined) userUpdateData.accessRole = accessRole;
+    if (documentAccessMode !== undefined) userUpdateData.documentAccessMode = documentAccessMode;
     if (workspaceIds !== undefined) {
       userUpdateData.workspaces = {
         set: workspaceIds.map(workspaceId => ({ id: workspaceId })),

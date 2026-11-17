@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
 import { opcionesAutenticacion } from "@/lib/auth";
 import type { Prisma } from "@prisma/client";
+import { interpretarNuevaPolitica } from "@/lib/request-validation";
 
 /** Resuelve la petición HTTP GET de policies y devuelve el resultado o error correspondiente. */
 export async function GET(request: NextRequest) {
@@ -41,16 +42,32 @@ export async function POST(request: Request) {
   }
 
   try {
-    const data = await request.json();
-    const { type, target, password, priority, workspaceId } = data;
+    let requestBody: unknown;
+    try {
+      requestBody = await request.json();
+    } catch {
+      return NextResponse.json({ error: "El cuerpo JSON de la solicitud no es v\u00e1lido." }, { status: 400 });
+    }
+    const parsedPayload = interpretarNuevaPolitica(requestBody);
+    if (!parsedPayload.ok) {
+      return NextResponse.json({ error: parsedPayload.error }, { status: 400 });
+    }
+    const { type, target, password, priority, workspaceId } = parsedPayload.value;
+
+    if (workspaceId) {
+      const workspaceExists = await prisma.workspace.count({ where: { id: workspaceId } });
+      if (workspaceExists !== 1) {
+        return NextResponse.json({ error: "El espacio de trabajo no existe." }, { status: 400 });
+      }
+    }
 
     const newPolicy = await prisma.securityPolicy.create({
       data: {
         type, // "SEMANTIC" | "VISUAL"
         target,
         password,
-        priority: priority || 0,
-        workspaceId: workspaceId || null,
+        priority,
+        workspaceId,
       }
     });
 
@@ -60,9 +77,9 @@ export async function POST(request: Request) {
         userId: session.user.id,
         userName: session.user.name || "Admin",
         action: "POLICY_CREATED",
-        details: `Política ${type} creada: "${target}" con prioridad ${priority || 0}`,
+        details: `Política ${type} creada: "${target}" con prioridad ${priority}`,
         status: "SUCCESS",
-        workspaceId: workspaceId || null,
+        workspaceId,
       }
     });
 
