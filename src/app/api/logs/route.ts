@@ -3,19 +3,16 @@
  */
 import { NextResponse, NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getServerSession } from "next-auth/next";
-import { opcionesAutenticacion } from "@/lib/auth";
+import { obtenerSesionAdministrador, respuestaAdministradorNoAutorizado } from "@/lib/admin-session";
 import type { Prisma } from "@prisma/client";
 import { autenticarSincronizacion } from "@/lib/sync-auth";
 import { interpretarPaginacionBitacora } from "@/lib/request-validation";
 
 // GET /api/logs — Visor forense de bitácoras de auditoría con filtros.
 export async function GET(request: NextRequest) {
-  const session = await getServerSession(opcionesAutenticacion);
+  const session = await obtenerSesionAdministrador();
 
-  if (!session || session.user?.role !== "ADMIN") {
-    return NextResponse.json({ error: "No autorizado" }, { status: 403 });
-  }
+  if (!session) return respuestaAdministradorNoAutorizado();
 
   const { searchParams } = new URL(request.url);
   const userId = searchParams.get("userId");

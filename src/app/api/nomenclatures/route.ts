@@ -3,17 +3,14 @@
  */
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getServerSession } from "next-auth/next";
-import { opcionesAutenticacion } from "@/lib/auth";
+import { obtenerSesionAdministrador, respuestaAdministradorNoAutorizado } from "@/lib/admin-session";
 import { interpretarNuevaNomenclatura } from "@/lib/request-validation";
 
 // GET /api/nomenclatures — Enumera todos los campos de nomenclatura.
 export async function GET() {
-  const session = await getServerSession(opcionesAutenticacion);
+  const session = await obtenerSesionAdministrador();
 
-  if (!session || session.user?.role !== "ADMIN") {
-    return NextResponse.json({ error: "No autorizado" }, { status: 403 });
-  }
+  if (!session) return respuestaAdministradorNoAutorizado();
 
   const fields = await prisma.nomenclatureField.findMany({
     orderBy: { fieldOrder: "asc" }
@@ -24,11 +21,9 @@ export async function GET() {
 
 // POST /api/nomenclatures — Crea un campo de nomenclatura.
 export async function POST(request: Request) {
-  const session = await getServerSession(opcionesAutenticacion);
+  const session = await obtenerSesionAdministrador();
 
-  if (!session || session.user?.role !== "ADMIN") {
-    return NextResponse.json({ error: "No autorizado" }, { status: 403 });
-  }
+  if (!session) return respuestaAdministradorNoAutorizado();
 
   try {
     let requestBody: unknown;
@@ -60,11 +55,9 @@ export async function POST(request: Request) {
 
 // DELETE /api/nomenclatures — Elimina un campo de nomenclatura por ID (mediante parámetro de consulta).
 export async function DELETE(request: Request) {
-  const session = await getServerSession(opcionesAutenticacion);
+  const session = await obtenerSesionAdministrador();
 
-  if (!session || session.user?.role !== "ADMIN") {
-    return NextResponse.json({ error: "No autorizado" }, { status: 403 });
-  }
+  if (!session) return respuestaAdministradorNoAutorizado();
 
   try {
     const { searchParams } = new URL(request.url);

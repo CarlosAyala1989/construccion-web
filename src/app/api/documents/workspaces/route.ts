@@ -11,11 +11,11 @@ import { obtenerProveedorEspacioTrabajo } from "@/lib/document-storage";
 export async function GET() {
   const session = await getServerSession(opcionesAutenticacion);
 
-  if (!session?.user?.id) {
+  if (!session?.user?.id || session.user.authorizationRevoked) {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   }
 
-  const user = await obtenerUsuarioActivoSolicitud(session.user.id);
+  const user = await obtenerUsuarioActivoSolicitud(session.user.id, session.user.authorizationVersion);
   if (!user?.isActive || !puedeUsarDocumentosWeb(user)) {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   }

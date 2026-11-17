@@ -9,6 +9,7 @@ import { prisma } from "./prisma";
 import bcrypt from "bcrypt";
 import { verificarTokenRecaptcha } from "./recaptcha";
 import { verificarCodigoTotp } from "./totp";
+import { estaAutorizacionRevocada } from "./session-authorization";
 
 export const opcionesAutenticacion: NextAuthOptions = {
   providers: [
@@ -70,6 +71,7 @@ export const opcionesAutenticacion: NextAuthOptions = {
           name: user.name,
           role: user.role,
           accessRole: user.accessRole,
+          authorizationVersion: user.authorizationVersion,
         };
       }
     })
@@ -84,6 +86,24 @@ export const opcionesAutenticacion: NextAuthOptions = {
         token.id = user.id;
         token.role = user.role;
         token.accessRole = user.accessRole;
+        token.authorizationVersion = user.authorizationVersion;
+        token.authorizationRevoked = false;
+      } else if (token.id) {
+        try {
+          const currentUser = await prisma.user.findUnique({
+            where: { id: token.id },
+            select: {
+              isActive: true,
+              role: true,
+              accessRole: true,
+              authorizationVersion: true,
+            },
+          });
+          token.authorizationRevoked = estaAutorizacionRevocada(currentUser, token);
+        } catch {
+          // La autorización crítica falla de forma cerrada si no puede comprobarse.
+          token.authorizationRevoked = true;
+        }
       }
       return token;
     },
@@ -92,6 +112,8 @@ export const opcionesAutenticacion: NextAuthOptions = {
         session.user.id = token.id;
         session.user.role = token.role;
         session.user.accessRole = token.accessRole;
+        session.user.authorizationVersion = token.authorizationVersion;
+        session.user.authorizationRevoked = token.authorizationRevoked;
       }
       return session;
     }

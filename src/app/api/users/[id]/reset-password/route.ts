@@ -4,14 +4,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcrypt";
-import { getServerSession } from "next-auth/next";
-import { opcionesAutenticacion } from "@/lib/auth";
+import { obtenerSesionAdministrador } from "@/lib/admin-session";
 
 // PATCH /api/users/[id]/reset-password — Fuerza el cambio de contraseña.
 export async function PATCH(request: Request, props: { params: Promise<{ id: string }> }) {
-  const session = await getServerSession(opcionesAutenticacion);
+  const session = await obtenerSesionAdministrador();
 
-  if (!session || session.user?.role !== "ADMIN") {
+  if (!session) {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   }
 
@@ -32,7 +31,10 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
 
     await prisma.user.update({
       where: { id },
-      data: { password: hashedPassword },
+      data: {
+        password: hashedPassword,
+        authorizationVersion: { increment: 1 },
+      },
     });
 
     // Registra el restablecimiento de contraseña en la bitácora.

@@ -3,18 +3,15 @@
  */
 import { NextResponse, NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getServerSession } from "next-auth/next";
-import { opcionesAutenticacion } from "@/lib/auth";
+import { obtenerSesionAdministrador, respuestaAdministradorNoAutorizado } from "@/lib/admin-session";
 import type { Prisma } from "@prisma/client";
 import { construirCsv } from "@/lib/csv";
 
 // GET /api/logs/export — Exporta las bitácoras de auditoría a CSV.
 export async function GET(request: NextRequest) {
-  const session = await getServerSession(opcionesAutenticacion);
+  const session = await obtenerSesionAdministrador();
 
-  if (!session || session.user?.role !== "ADMIN") {
-    return NextResponse.json({ error: "No autorizado" }, { status: 403 });
-  }
+  if (!session) return respuestaAdministradorNoAutorizado();
 
   const { searchParams } = new URL(request.url);
   const userId = searchParams.get("userId");

@@ -8,7 +8,7 @@ import { opcionesAutenticacion } from "@/lib/auth";
 /** Obtiene la sesión actual cuando pertenece a una cuenta administradora. */
 export async function obtenerSesionAdministrador() {
   const session = await getServerSession(opcionesAutenticacion);
-  return session?.user?.role === "ADMIN" ? session : null;
+  return session?.user?.role === "ADMIN" && !session.user.authorizationRevoked ? session : null;
 }
 
 /** Construye la respuesta uniforme para accesos administrativos rechazados. */

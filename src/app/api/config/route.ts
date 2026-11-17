@@ -3,18 +3,15 @@
  */
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getServerSession } from "next-auth/next";
-import { opcionesAutenticacion } from "@/lib/auth";
+import { obtenerSesionAdministrador, respuestaAdministradorNoAutorizado } from "@/lib/admin-session";
 import { interpretarActualizacionConfiguracion } from "@/lib/request-validation";
 import { sanitizarConfiguracionAdministrativa } from "@/lib/admin-public-data";
 
 // GET /api/config — Obtiene la configuración actual del sistema.
 export async function GET() {
-  const session = await getServerSession(opcionesAutenticacion);
+  const session = await obtenerSesionAdministrador();
 
-  if (!session || session.user?.role !== "ADMIN") {
-    return NextResponse.json({ error: "No autorizado" }, { status: 403 });
-  }
+  if (!session) return respuestaAdministradorNoAutorizado();
 
   // Obtiene la configuración existente o crea una predeterminada.
   let config = await prisma.config.findFirst();
@@ -35,11 +32,9 @@ export async function GET() {
 
 // PATCH /api/config — Actualiza la configuración del sistema.
 export async function PATCH(request: Request) {
-  const session = await getServerSession(opcionesAutenticacion);
+  const session = await obtenerSesionAdministrador();
 
-  if (!session || session.user?.role !== "ADMIN") {
-    return NextResponse.json({ error: "No autorizado" }, { status: 403 });
-  }
+  if (!session) return respuestaAdministradorNoAutorizado();
 
   try {
     let requestBody: unknown;

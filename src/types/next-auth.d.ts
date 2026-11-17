@@ -10,6 +10,8 @@ declare module "next-auth" {
       id: string
       role: string
       accessRole: string
+      authorizationVersion: number
+      authorizationRevoked: boolean
     } & DefaultSession["user"]
   }
 
@@ -18,6 +20,7 @@ declare module "next-auth" {
     id: string
     role: string
     accessRole: string
+    authorizationVersion: number
   }
 }
 
@@ -27,5 +30,7 @@ declare module "next-auth/jwt" {
     id: string
     role: string
     accessRole: string
+    authorizationVersion: number
+    authorizationRevoked: boolean
   }
 }

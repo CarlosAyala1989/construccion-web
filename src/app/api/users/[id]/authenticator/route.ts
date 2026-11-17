@@ -1,22 +1,15 @@
 // RF-19
 
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth/next";
 import { prisma } from "@/lib/prisma";
-import { opcionesAutenticacion } from "@/lib/auth";
+import { obtenerSesionAdministrador } from "@/lib/admin-session";
 import { crearConfiguracionAutenticador, crearSecretoTotp, verificarCodigoTotp } from "@/lib/totp";
 
 export const runtime = "nodejs";
 
 /** Gestiona admin sesión en el contexto de users/[id]/authenticator. */
 async function requireAdminSession() {
-  const session = await getServerSession(opcionesAutenticacion);
-
-  if (!session || session.user?.role !== "ADMIN") {
-    return null;
-  }
-
-  return session;
+  return obtenerSesionAdministrador();
 }
 
 /** Resuelve la petición HTTP POST de users/[id]/authenticator y devuelve el resultado o error correspondiente. */
@@ -54,6 +47,7 @@ export async function POST(_request: Request, props: { params: Promise<{ id: str
           twoFactorSecret: secret,
           twoFactorEnabled: false,
           twoFactorConfirmedAt: null,
+          authorizationVersion: { increment: 1 },
         },
       });
     }
@@ -116,6 +110,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
       data: {
         twoFactorEnabled: true,
         twoFactorConfirmedAt: new Date(),
+        authorizationVersion: { increment: 1 },
       },
       select: {
         id: true,
@@ -169,6 +164,7 @@ export async function DELETE(_request: Request, props: { params: Promise<{ id: s
         twoFactorEnabled: false,
         twoFactorSecret: null,
         twoFactorConfirmedAt: null,
+        authorizationVersion: { increment: 1 },
       },
     });
 

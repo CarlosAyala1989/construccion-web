@@ -2,19 +2,16 @@
  * API drive/token: procesa las peticiones y valida datos y permisos antes de responder.
  */
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth/next";
-import { opcionesAutenticacion } from "@/lib/auth";
+import { obtenerSesionAdministrador, respuestaAdministradorNoAutorizado } from "@/lib/admin-session";
 import { obtenerCredencialesGoogle, leerErrorGoogle } from "@/lib/google-drive";
 
 export const runtime = "nodejs";
 
 // POST /api/drive/token — Intercambia un código de autorización por un token de renovación.
 export async function POST(request: Request) {
-  const session = await getServerSession(opcionesAutenticacion);
+  const session = await obtenerSesionAdministrador();
 
-  if (!session || session.user?.role !== "ADMIN") {
-    return NextResponse.json({ error: "No autorizado" }, { status: 403 });
-  }
+  if (!session) return respuestaAdministradorNoAutorizado();
 
   try {
     if (request.headers.get("x-requested-with")?.toLowerCase() !== "xmlhttprequest") {

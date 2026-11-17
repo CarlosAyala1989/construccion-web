@@ -3,19 +3,16 @@
  */
 import { NextResponse, NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getServerSession } from "next-auth/next";
-import { opcionesAutenticacion } from "@/lib/auth";
+import { obtenerSesionAdministrador, respuestaAdministradorNoAutorizado } from "@/lib/admin-session";
 import type { Prisma } from "@prisma/client";
 import { interpretarNuevaPolitica } from "@/lib/request-validation";
 import { sanitizarPoliticaAdministrativa } from "@/lib/admin-public-data";
 
 /** Resuelve la petición HTTP GET de policies y devuelve el resultado o error correspondiente. */
 export async function GET(request: NextRequest) {
-  const session = await getServerSession(opcionesAutenticacion);
+  const session = await obtenerSesionAdministrador();
   
-  if (!session || session.user?.role !== "ADMIN") {
-    return NextResponse.json({ error: "No autorizado" }, { status: 403 });
-  }
+  if (!session) return respuestaAdministradorNoAutorizado();
 
   const { searchParams } = new URL(request.url);
   const workspaceId = searchParams.get("workspaceId");
@@ -36,11 +33,9 @@ export async function GET(request: NextRequest) {
 
 /** Resuelve la petición HTTP POST de policies y devuelve el resultado o error correspondiente. */
 export async function POST(request: Request) {
-  const session = await getServerSession(opcionesAutenticacion);
+  const session = await obtenerSesionAdministrador();
   
-  if (!session || session.user?.role !== "ADMIN") {
-    return NextResponse.json({ error: "No autorizado" }, { status: 403 });
-  }
+  if (!session) return respuestaAdministradorNoAutorizado();
 
   try {
     let requestBody: unknown;
@@ -92,11 +87,9 @@ export async function POST(request: Request) {
 
 /** Resuelve la petición HTTP DELETE de policies y devuelve el resultado o error correspondiente. */
 export async function DELETE(request: Request) {
-  const session = await getServerSession(opcionesAutenticacion);
+  const session = await obtenerSesionAdministrador();
   
-  if (!session || session.user?.role !== "ADMIN") {
-    return NextResponse.json({ error: "No autorizado" }, { status: 403 });
-  }
+  if (!session) return respuestaAdministradorNoAutorizado();
 
   try {
     const { searchParams } = new URL(request.url);

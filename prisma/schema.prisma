@@ -20,6 +20,7 @@ model User {
   isActive               Boolean                 @default(true) // Para eliminación lógica.
   accessRole             String                  @default("DESKTOP_SCANNER") // "WEB_VIEWER" o "DESKTOP_SCANNER".
   documentAccessMode     String                  @default("PASSWORD_SCOPED") // "GLOBAL" o "PASSWORD_SCOPED".
+  authorizationVersion   Int                     @default(1) // Invalida sesiones cuando cambian credenciales o permisos críticos.
   twoFactorEnabled       Boolean                 @default(false)
   twoFactorSecret        String?                 @db.Text
   twoFactorConfirmedAt   DateTime?

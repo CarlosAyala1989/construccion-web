@@ -3,18 +3,15 @@
  */
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getServerSession } from "next-auth/next";
-import { opcionesAutenticacion } from "@/lib/auth";
+import { obtenerSesionAdministrador, respuestaAdministradorNoAutorizado } from "@/lib/admin-session";
 import { obtenerTokenAccesoDrive, obtenerEstadoErrorGoogleDrive } from "@/lib/google-drive";
 import { sanitizarEspacioAdministrativo } from "@/lib/admin-public-data";
 
 /** Procesa GET para workspaces y produce la respuesta HTTP. */
 export async function GET() {
-  const session = await getServerSession(opcionesAutenticacion);
+  const session = await obtenerSesionAdministrador();
   
-  if (!session || session.user?.role !== "ADMIN") {
-    return NextResponse.json({ error: "No autorizado" }, { status: 403 });
-  }
+  if (!session) return respuestaAdministradorNoAutorizado();
 
   const workspaces = await prisma.workspace.findMany({
     orderBy: { name: "asc" }
@@ -25,11 +22,9 @@ export async function GET() {
 
 /** Procesa POST para workspaces y produce la respuesta HTTP. */
 export async function POST(request: Request) {
-  const session = await getServerSession(opcionesAutenticacion);
+  const session = await obtenerSesionAdministrador();
   
-  if (!session || session.user?.role !== "ADMIN") {
-    return NextResponse.json({ error: "No autorizado" }, { status: 403 });
-  }
+  if (!session) return respuestaAdministradorNoAutorizado();
 
   try {
     const data = await request.json();

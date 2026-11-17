@@ -94,6 +94,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
     }
 
     const userUpdateData: Prisma.UserUpdateInput = {};
+    userUpdateData.authorizationVersion = { increment: 1 };
     if (name !== undefined) userUpdateData.name = name;
     if (email !== undefined) userUpdateData.email = email;
     if (role !== undefined) userUpdateData.role = role;

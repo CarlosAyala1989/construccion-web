@@ -3,19 +3,16 @@
  */
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getServerSession } from "next-auth/next";
-import { opcionesAutenticacion } from "@/lib/auth";
+import { obtenerSesionAdministrador, respuestaAdministradorNoAutorizado } from "@/lib/admin-session";
 import { ROL_ACCESO_VISOR_WEB, ACCESO_DOCUMENTOS_POR_CONTRASENA, crearClaveCredencialPredeterminada } from "@/lib/document-access";
 import { obtenerTokenAccesoDrive, obtenerEstadoErrorGoogleDrive } from "@/lib/google-drive";
 import { sanitizarEspacioAdministrativo } from "@/lib/admin-public-data";
 
 /** Procesa PATCH para workspaces/[id] y produce la respuesta HTTP. */
 export async function PATCH(request: Request, props: { params: Promise<{ id: string }> }) {
-  const session = await getServerSession(opcionesAutenticacion);
+  const session = await obtenerSesionAdministrador();
   
-  if (!session || session.user?.role !== "ADMIN") {
-    return NextResponse.json({ error: "No autorizado" }, { status: 403 });
-  }
+  if (!session) return respuestaAdministradorNoAutorizado();
 
   try {
     const params = await props.params;
@@ -23,7 +20,11 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
     const data = await request.json();
     const existingWorkspace = await prisma.workspace.findUnique({
       where: { id },
-      select: { id: true, name: true },
+      select: {
+        id: true,
+        name: true,
+        users: { select: { id: true } },
+      },
     });
 
     if (!existingWorkspace) {
@@ -76,32 +77,50 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
       return NextResponse.json(sanitizarEspacioAdministrativo(updatedWorkspace));
     }
 
-    // En Prisma, para actualizar una relación muchos a muchos, usamos "set" 
-    // para reemplazar la lista completa de usuarios asignados.
-    const updatedWorkspace = await prisma.workspace.update({
-      where: { id },
-      data: {
-        users: {
-          set: userIds.map((userId: string) => ({ id: userId }))
-        }
-      },
-      include: {
-        users: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            role: true,
-            isActive: true,
-            accessRole: true,
-            documentAccessMode: true,
-            twoFactorEnabled: true,
-            twoFactorConfirmedAt: true,
-            createdAt: true,
-            updatedAt: true,
+    const previousUserIds = new Set(existingWorkspace.users.map(user => user.id));
+    const nextUserIds = new Set(userIds);
+    const usersWithChangedAssignment = [
+      ...existingWorkspace.users.map(user => user.id).filter(userId => !nextUserIds.has(userId)),
+      ...userIds.filter((userId: string) => !previousUserIds.has(userId)),
+    ];
+
+    // La asignación y su revocación deben confirmarse juntas: nunca se publica
+    // un permiso nuevo mientras el JWT anterior conserva una versión válida.
+    const updatedWorkspace = await prisma.$transaction(async transaction => {
+      const workspace = await transaction.workspace.update({
+        where: { id },
+        data: {
+          users: {
+            set: userIds.map((userId: string) => ({ id: userId })),
           },
-        }
+        },
+        include: {
+          users: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              role: true,
+              isActive: true,
+              accessRole: true,
+              documentAccessMode: true,
+              twoFactorEnabled: true,
+              twoFactorConfirmedAt: true,
+              createdAt: true,
+              updatedAt: true,
+            },
+          },
+        },
+      });
+
+      if (usersWithChangedAssignment.length > 0) {
+        await transaction.user.updateMany({
+          where: { id: { in: usersWithChangedAssignment } },
+          data: { authorizationVersion: { increment: 1 } },
+        });
       }
+
+      return workspace;
     });
 
     await prisma.documentPasswordGrant.deleteMany({

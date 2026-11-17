@@ -10,7 +10,7 @@ export const ROL_ACCESO_VISOR_WEB = "WEB_VIEWER";
 export const ROL_ACCESO_ESCANER_ESCRITORIO = "DESKTOP_SCANNER";
 
 /** Describe los campos y tipos de solicitud usuario. */
-type UsuarioSolicitud = Pick<User, "id" | "name" | "email" | "role" | "isActive" | "accessRole" | "documentAccessMode">;
+type UsuarioSolicitud = Pick<User, "id" | "name" | "email" | "role" | "isActive" | "accessRole" | "documentAccessMode" | "authorizationVersion">;
 
 /** Describe los campos y tipos de contraseña credential option. */
 export type OpcionCredencialContrasena = {
@@ -45,9 +45,20 @@ export function crearClaveCredencialPolitica(workspaceId: string, policyId: stri
 }
 
 /** Obtiene active solicitud usuario dentro de documento acceso. */
-export async function obtenerUsuarioActivoSolicitud(userId: string): Promise<UsuarioSolicitud | null> {
+export async function obtenerUsuarioActivoSolicitud(
+  userId: string,
+  authorizationVersion: unknown,
+): Promise<UsuarioSolicitud | null> {
+  // Los JWT emitidos antes de F11 no contienen versión. Nunca se debe
+  // degradar esa ausencia a una consulta solo por id porque reabriría acceso.
+  if (!Number.isSafeInteger(authorizationVersion)) return null;
+
   return prisma.user.findUnique({
-    where: { id: userId },
+    where: {
+      id: userId,
+      isActive: true,
+      authorizationVersion: authorizationVersion as number,
+    },
     select: {
       id: true,
       name: true,
@@ -56,6 +67,7 @@ export async function obtenerUsuarioActivoSolicitud(userId: string): Promise<Usu
       isActive: true,
       accessRole: true,
       documentAccessMode: true,
+      authorizationVersion: true,
     },
   });
 }

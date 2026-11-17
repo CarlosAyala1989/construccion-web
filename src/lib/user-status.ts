@@ -120,7 +120,10 @@ export async function cambiarEstadoCuentaUsuario({
 
     const updatedUser = await transaction.user.update({
       where: { id: targetUserId },
-      data: { isActive: requestedIsActive },
+      data: {
+        isActive: requestedIsActive,
+        authorizationVersion: { increment: 1 },
+      },
       select: SELECCION_USUARIO_ESTADO_CUENTA,
     });
 
