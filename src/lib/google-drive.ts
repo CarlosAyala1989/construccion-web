@@ -3,6 +3,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { createHash, randomUUID, timingSafeEqual } from "crypto";
+import { descifrarCampoSecreto } from "@/lib/mysql-secrets";
 
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const GOOGLE_FILES_URL = "https://www.googleapis.com/drive/v3/files";
@@ -424,13 +425,14 @@ export async function obtenerCredencialesGoogle(): Promise<CredencialesGoogle> {
   };
 
   const config = await prisma.config.findFirst({
-    select: { cloudCredentials: true },
+    select: { id: true, cloudCredentials: true },
   });
 
   if (!config?.cloudCredentials) return envCredentials;
 
   try {
-    const parsed = JSON.parse(config.cloudCredentials);
+    const plaintext = descifrarCampoSecreto("Config", "cloudCredentials", config.id, config.cloudCredentials);
+    const parsed = JSON.parse(plaintext || "");
     const storedCredentials = {
       clientId: String(parsed.clientId || "").trim(),
       clientSecret: String(parsed.clientSecret || "").trim(),

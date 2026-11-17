@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { obtenerSesionAdministrador } from "@/lib/admin-session";
 import { crearConfiguracionAutenticador, crearSecretoTotp, verificarCodigoTotp } from "@/lib/totp";
+import { cifrarCampoSecreto, descifrarCampoSecreto } from "@/lib/mysql-secrets";
 
 export const runtime = "nodejs";
 
@@ -37,14 +38,15 @@ export async function POST(_request: Request, props: { params: Promise<{ id: str
       return NextResponse.json({ error: "Usuario no encontrado" }, { status: 404 });
     }
 
-    const secret = user.twoFactorEnabled && user.twoFactorSecret ? user.twoFactorSecret : crearSecretoTotp();
+    const storedSecret = descifrarCampoSecreto("User", "twoFactorSecret", id, user.twoFactorSecret);
+    const secret = user.twoFactorEnabled && storedSecret ? storedSecret : crearSecretoTotp();
     const setup = await crearConfiguracionAutenticador(user.email, secret);
 
     if (!user.twoFactorEnabled) {
       await prisma.user.update({
         where: { id },
         data: {
-          twoFactorSecret: secret,
+          twoFactorSecret: cifrarCampoSecreto("User", "twoFactorSecret", id, secret),
           twoFactorEnabled: false,
           twoFactorConfirmedAt: null,
           authorizationVersion: { increment: 1 },
@@ -99,7 +101,8 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
       return NextResponse.json({ error: "Usuario no encontrado" }, { status: 404 });
     }
 
-    const isValidCode = await verificarCodigoTotp(user.twoFactorSecret, code);
+    const secret = descifrarCampoSecreto("User", "twoFactorSecret", id, user.twoFactorSecret);
+    const isValidCode = await verificarCodigoTotp(secret, code);
 
     if (!isValidCode) {
       return NextResponse.json({ error: "Código Authenticator inválido o vencido." }, { status: 400 });

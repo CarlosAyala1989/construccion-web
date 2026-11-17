@@ -7,6 +7,8 @@ import { obtenerSesionAdministrador, respuestaAdministradorNoAutorizado } from "
 import type { Prisma } from "@prisma/client";
 import { interpretarNuevaPolitica } from "@/lib/request-validation";
 import { sanitizarPoliticaAdministrativa } from "@/lib/admin-public-data";
+import { randomUUID } from "node:crypto";
+import { cifrarCampoSecreto } from "@/lib/mysql-secrets";
 
 /** Resuelve la petición HTTP GET de policies y devuelve el resultado o error correspondiente. */
 export async function GET(request: NextRequest) {
@@ -57,11 +59,13 @@ export async function POST(request: Request) {
       }
     }
 
+    const policyId = randomUUID();
     const newPolicy = await prisma.securityPolicy.create({
       data: {
+        id: policyId,
         type, // "SEMANTIC" | "VISUAL"
         target,
-        password,
+        password: cifrarCampoSecreto("SecurityPolicy", "password", policyId, password)!,
         priority,
         workspaceId,
       }

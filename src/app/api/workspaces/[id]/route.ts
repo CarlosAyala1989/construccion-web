@@ -7,6 +7,7 @@ import { obtenerSesionAdministrador, respuestaAdministradorNoAutorizado } from "
 import { ROL_ACCESO_VISOR_WEB, ACCESO_DOCUMENTOS_POR_CONTRASENA, crearClaveCredencialPredeterminada } from "@/lib/document-access";
 import { obtenerTokenAccesoDrive, obtenerEstadoErrorGoogleDrive } from "@/lib/google-drive";
 import { sanitizarEspacioAdministrativo } from "@/lib/admin-public-data";
+import { cifrarCampoSecreto } from "@/lib/mysql-secrets";
 
 /** Procesa PATCH para workspaces/[id] y produce la respuesta HTTP. */
 export async function PATCH(request: Request, props: { params: Promise<{ id: string }> }) {
@@ -59,7 +60,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
         data: {
           cloudPath,
           cloudFolderId,
-          cloudRefreshToken,
+          cloudRefreshToken: cifrarCampoSecreto("Workspace", "cloudRefreshToken", id, cloudRefreshToken),
         },
       });
 

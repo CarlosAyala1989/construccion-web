@@ -6,6 +6,8 @@ import { prisma } from "@/lib/prisma";
 import { obtenerSesionAdministrador, respuestaAdministradorNoAutorizado } from "@/lib/admin-session";
 import { interpretarActualizacionConfiguracion } from "@/lib/request-validation";
 import { sanitizarConfiguracionAdministrativa } from "@/lib/admin-public-data";
+import { randomUUID } from "node:crypto";
+import { cifrarCampoSecreto } from "@/lib/mysql-secrets";
 
 // GET /api/config — Obtiene la configuración actual del sistema.
 export async function GET() {
@@ -59,13 +61,17 @@ export async function PATCH(request: Request) {
     let config = await prisma.config.findFirst();
 
     if (!config) {
+      const configId = randomUUID();
       config = await prisma.config.create({
         data: {
+          id: configId,
           compressionEnabled: compressionEnabled ?? false,
           compressionThresholdMb: compressionThresholdMb ?? 10,
           deleteLocalAfterUpload: deleteLocalAfterUpload ?? false,
           cloudProvider: cloudProvider ?? "MANUAL",
-          cloudCredentials,
+          cloudCredentials: cloudCredentials === undefined
+            ? undefined
+            : cifrarCampoSecreto("Config", "cloudCredentials", configId, cloudCredentials),
         }
       });
     } else {
@@ -76,7 +82,9 @@ export async function PATCH(request: Request) {
           ...(compressionThresholdMb !== undefined && { compressionThresholdMb }),
           ...(deleteLocalAfterUpload !== undefined && { deleteLocalAfterUpload }),
           ...(cloudProvider !== undefined && { cloudProvider }),
-          ...(cloudCredentials !== undefined && { cloudCredentials }),
+          ...(cloudCredentials !== undefined && {
+            cloudCredentials: cifrarCampoSecreto("Config", "cloudCredentials", config.id, cloudCredentials),
+          }),
         }
       });
     }

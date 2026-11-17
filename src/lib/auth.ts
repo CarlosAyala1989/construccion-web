@@ -10,6 +10,7 @@ import bcrypt from "bcrypt";
 import { verificarTokenRecaptcha } from "./recaptcha";
 import { verificarCodigoTotp } from "./totp";
 import { estaAutorizacionRevocada } from "./session-authorization";
+import { descifrarCampoSecreto } from "./mysql-secrets";
 
 export const opcionesAutenticacion: NextAuthOptions = {
   providers: [
@@ -56,7 +57,8 @@ export const opcionesAutenticacion: NextAuthOptions = {
         const authenticatorRequired = process.env.AUTHENTICATOR_REQUIRED === "true";
 
         if (user.twoFactorEnabled) {
-          const isTotpValid = await verificarCodigoTotp(user.twoFactorSecret, credentials.totpCode);
+          const secret = descifrarCampoSecreto("User", "twoFactorSecret", user.id, user.twoFactorSecret);
+          const isTotpValid = await verificarCodigoTotp(secret, credentials.totpCode);
 
           if (!isTotpValid) {
             throw new Error("Código de Authenticator inválido o vencido.");

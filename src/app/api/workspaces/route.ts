@@ -7,6 +7,8 @@ import { obtenerSesionAdministrador, respuestaAdministradorNoAutorizado } from "
 import { obtenerTokenAccesoDrive, obtenerEstadoErrorGoogleDrive } from "@/lib/google-drive";
 import { sanitizarEspacioAdministrativo } from "@/lib/admin-public-data";
 import { interpretarRutaDestinoDisponible } from "@/lib/request-validation";
+import { randomUUID } from "node:crypto";
+import { cifrarCampoSecreto } from "@/lib/mysql-secrets";
 
 /** Procesa GET para workspaces y produce la respuesta HTTP. */
 export async function GET() {
@@ -48,13 +50,17 @@ export async function POST(request: Request) {
       await obtenerTokenAccesoDrive(cloudRefreshToken);
     }
 
+    const workspaceId = randomUUID();
     const newWorkspace = await prisma.workspace.create({
       data: {
+        id: workspaceId,
         name,
         cloudPath,
-        defaultPassword,
+        defaultPassword: cifrarCampoSecreto("Workspace", "defaultPassword", workspaceId, defaultPassword)!,
         cloudFolderId: cloudFolderId || null,
-        cloudRefreshToken: cloudRefreshToken || null,
+        cloudRefreshToken: cloudRefreshToken
+          ? cifrarCampoSecreto("Workspace", "cloudRefreshToken", workspaceId, cloudRefreshToken)
+          : null,
       }
     });
 

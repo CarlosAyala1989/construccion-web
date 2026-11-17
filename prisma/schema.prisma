@@ -37,7 +37,7 @@ model Workspace {
   cloudPath              String // Por ejemplo, "Google Drive: /Contabilidad" o "LOCAL: ~/Docs".
   cloudFolderId          String? // ID de carpeta de Google Drive para carga directa mediante API.
   cloudRefreshToken      String?                 @db.Text // Token OAuth de renovación cifrado del proveedor de nube.
-  defaultPassword        String // Contraseña base segura predeterminada.
+  defaultPassword        String                  @db.Text // Envelope cifrado de la contraseña predeterminada.
   users                  User[]                  @relation("UserWorkspaces")
   policies               SecurityPolicy[]
   documentPasswordGrants DocumentPasswordGrant[]
@@ -51,7 +51,7 @@ model SecurityPolicy {
   id                     String                  @id @default(uuid())
   type                   String // "SEMANTIC" (texto/OCR) o "VISUAL" (coincidencia de plantillas).
   target                 String // Palabra clave, frase exacta o identificador de plantilla visual.
-  password               String // Contraseña de reemplazo criptográfico.
+  password               String                  @db.Text // Envelope cifrado de la contraseña de reemplazo.
   priority               Int                     @default(0) // Se usa para resolver conflictos (visión > texto).
   workspaceId            String? // Enlace opcional a un espacio de trabajo específico.
   workspace              Workspace?              @relation(fields: [workspaceId], references: [id])

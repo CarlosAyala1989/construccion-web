@@ -3,6 +3,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import type { DocumentPasswordGrant, SecurityPolicy, User, Workspace } from "@prisma/client";
+import { descifrarCampoSecreto } from "@/lib/mysql-secrets";
 
 export const ACCESO_DOCUMENTOS_GLOBAL = "GLOBAL";
 export const ACCESO_DOCUMENTOS_POR_CONTRASENA = "PASSWORD_SCOPED";
@@ -121,12 +122,22 @@ export async function obtenerEspacioTrabajoAutorizado(user: UsuarioSolicitud, wo
           },
         };
 
-  return prisma.workspace.findFirst({
+  const workspace = await prisma.workspace.findFirst({
     where,
     include: {
       policies: true,
     },
   });
+  if (!workspace) return null;
+  return {
+    ...workspace,
+    defaultPassword: descifrarCampoSecreto("Workspace", "defaultPassword", workspace.id, workspace.defaultPassword) || "",
+    cloudRefreshToken: descifrarCampoSecreto("Workspace", "cloudRefreshToken", workspace.id, workspace.cloudRefreshToken),
+    policies: workspace.policies.map(policy => ({
+      ...policy,
+      password: descifrarCampoSecreto("SecurityPolicy", "password", policy.id, policy.password) || "",
+    })),
+  };
 }
 
 /** Obtiene contraseña opciones for espacios de trabajo dentro de documento acceso. */
@@ -278,7 +289,7 @@ export async function obtenerCredencialCargaUsuario(user: UsuarioSolicitud, work
 
   if (selectedOption.sourceType === "DEFAULT") {
     return {
-      password: workspace.defaultPassword,
+      password: descifrarCampoSecreto("Workspace", "defaultPassword", workspace.id, workspace.defaultPassword) || "",
       label: selectedOption.label,
       sourceType: selectedOption.sourceType,
       policyId: null,
@@ -295,7 +306,7 @@ export async function obtenerCredencialCargaUsuario(user: UsuarioSolicitud, work
   if (!policy) return null;
 
   return {
-    password: policy.password,
+    password: descifrarCampoSecreto("SecurityPolicy", "password", policy.id, policy.password) || "",
     label: selectedOption.label,
     sourceType: selectedOption.sourceType,
     policyId: policy.id,
@@ -305,7 +316,7 @@ export async function obtenerCredencialCargaUsuario(user: UsuarioSolicitud, work
 // RF-18
 function convertirEspacioTrabajoEnCandidata(workspace: Pick<Workspace, "defaultPassword" | "id" | "name">): ContrasenaCandidata {
   return {
-    password: workspace.defaultPassword,
+    password: descifrarCampoSecreto("Workspace", "defaultPassword", workspace.id, workspace.defaultPassword) || "",
     sourceType: "DEFAULT",
     label: `Espacio: ${workspace.name}`,
     policyId: null,
@@ -317,7 +328,7 @@ function convertirEspacioTrabajoEnCandidata(workspace: Pick<Workspace, "defaultP
 // RF-18
 function convertirPoliticaEnCandidata(policy: Pick<SecurityPolicy, "id" | "password" | "type" | "target" | "priority">): ContrasenaCandidata {
   return {
-    password: policy.password,
+    password: descifrarCampoSecreto("SecurityPolicy", "password", policy.id, policy.password) || "",
     sourceType: "POLICY",
     label: `${policy.type}: ${policy.target}`,
     policyId: policy.id,
