@@ -8,6 +8,9 @@ import { descifrarCampoSecreto } from "@/lib/mysql-secrets";
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const GOOGLE_FILES_URL = "https://www.googleapis.com/drive/v3/files";
 const GOOGLE_UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files";
+const DRIVE_RESUMABLE_CHUNK_BYTES = 8 * 1024 * 1024;
+const DRIVE_REQUEST_TIMEOUT_MS = 30_000;
+const DRIVE_MAX_RECOVERY_ATTEMPTS = 4;
 export const DRIVE_FOLDER_MIME_TYPE = "application/vnd.google-apps.folder";
 export const DRIVE_SHA256_PROPERTY = "sha256";
 
@@ -363,7 +366,7 @@ async function subirPdfDriveSimple(folderId: string, fileName: string, pdfBuffer
 }
 
 /** Realiza upload Drive PDF dentro de Google Drive. */
-async function subirPdfDriveReanudable(folderId: string, fileName: string, pdfBuffer: Buffer, sha256: string, accessToken: string) {
+export async function subirPdfDriveReanudable(folderId: string, fileName: string, pdfBuffer: Buffer, sha256: string, accessToken: string) {
   const metadata = {
     name: fileName,
     parents: [folderId],
@@ -371,15 +374,98 @@ async function subirPdfDriveReanudable(folderId: string, fileName: string, pdfBu
     appProperties: { [DRIVE_SHA256_PROPERTY]: sha256 },
   };
 
+  let uploadUrl = await iniciarSesionDriveReanudable(metadata, pdfBuffer.byteLength, accessToken);
+  let offset = 0;
+  let recoveryAttempts = 0;
+  let restartedExpiredSession = false;
+
+  while (offset < pdfBuffer.byteLength) {
+    const endExclusive = Math.min(offset + DRIVE_RESUMABLE_CHUNK_BYTES, pdfBuffer.byteLength);
+    const chunk = pdfBuffer.subarray(offset, endExclusive);
+    let response: Response | null = null;
+    try {
+      response = await fetch(uploadUrl, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Length": String(chunk.byteLength),
+          "Content-Range": `bytes ${offset}-${endExclusive - 1}/${pdfBuffer.byteLength}`,
+        },
+        body: new Uint8Array(chunk),
+        signal: AbortSignal.timeout(DRIVE_REQUEST_TIMEOUT_MS),
+      });
+    } catch {
+      response = null;
+    }
+
+    if (response?.status === 200 || response?.status === 201) {
+      return response.json() as Promise<{ id: string; name: string }>;
+    }
+    if (response?.status === 308) {
+      const confirmedOffset = obtenerOffsetConfirmadoDrive(response, pdfBuffer.byteLength);
+      recoveryAttempts = confirmedOffset > offset ? 0 : recoveryAttempts + 1;
+      if (recoveryAttempts > DRIVE_MAX_RECOVERY_ATTEMPTS) {
+        throw new ErrorGoogleDrive("Drive no confirmó progreso en la carga reanudable.", 502, "resumable_no_progress");
+      }
+      offset = confirmedOffset;
+      continue;
+    }
+
+    if (response && (response.status === 401 || response.status === 403)) {
+      throw new ErrorGoogleDrive("Google Drive rechazó la autorización de carga.", response.status);
+    }
+
+    const expired = response?.status === 404 || response?.status === 410;
+    if (expired) {
+      if (restartedExpiredSession) {
+        throw new ErrorGoogleDrive("La sesión reanudable de Google Drive caducó nuevamente.", 502, "resumable_session_expired");
+      }
+      uploadUrl = await iniciarSesionDriveReanudable(metadata, pdfBuffer.byteLength, accessToken);
+      offset = 0;
+      restartedExpiredSession = true;
+      continue;
+    }
+
+    recoveryAttempts += 1;
+    if (recoveryAttempts > DRIVE_MAX_RECOVERY_ATTEMPTS) {
+      throw new ErrorGoogleDrive("La carga reanudable excedió los intentos de recuperación.", 502, "resumable_retries_exhausted");
+    }
+
+    const status = await consultarSesionDriveReanudable(uploadUrl, pdfBuffer.byteLength);
+    if (status.completed) return status.completed;
+    if (status.expired) {
+      if (restartedExpiredSession) {
+        throw new ErrorGoogleDrive("La sesión reanudable de Google Drive caducó nuevamente.", 502, "resumable_session_expired");
+      }
+      uploadUrl = await iniciarSesionDriveReanudable(metadata, pdfBuffer.byteLength, accessToken);
+      offset = 0;
+      restartedExpiredSession = true;
+      continue;
+    }
+    if (status.offset === undefined) {
+      throw new ErrorGoogleDrive("No se pudo recuperar el estado de la carga reanudable.", 502, "resumable_status_unknown");
+    }
+    offset = status.offset;
+  }
+
+  throw new ErrorGoogleDrive("Google Drive no confirmó la carga reanudable.", 502, "resumable_not_confirmed");
+}
+
+async function iniciarSesionDriveReanudable(
+  metadata: Record<string, unknown>,
+  fileSize: number,
+  accessToken: string
+) {
   const initResponse = await fetch(`${GOOGLE_UPLOAD_URL}?uploadType=resumable&supportsAllDrives=true`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
       "Content-Type": "application/json; charset=UTF-8",
       "X-Upload-Content-Type": "application/pdf",
-      "X-Upload-Content-Length": String(pdfBuffer.byteLength),
+      "X-Upload-Content-Length": String(fileSize),
     },
     body: JSON.stringify(metadata),
+    signal: AbortSignal.timeout(DRIVE_REQUEST_TIMEOUT_MS),
   });
 
   if (!initResponse.ok) {
@@ -395,26 +481,37 @@ async function subirPdfDriveReanudable(folderId: string, fileName: string, pdfBu
   if (!uploadUrl) {
     throw new Error("Google Drive no devolvió URL de subida.");
   }
+  return uploadUrl;
+}
 
-  const uploadResponse = await fetch(uploadUrl, {
-    method: "PUT",
-    headers: {
-      "Content-Type": "application/pdf",
-      "Content-Length": String(pdfBuffer.byteLength),
-    },
-    body: new Uint8Array(pdfBuffer),
-  });
-
-  if (!uploadResponse.ok) {
-    const payload = await leerErrorGoogle(uploadResponse);
-    throw new ErrorGoogleDrive(
-      payload.error_description || payload.message || "No se pudo completar la subida del PDF a Google Drive.",
-      uploadResponse.status === 401 || uploadResponse.status === 403 ? uploadResponse.status : 502,
-      payload.error
-    );
+async function consultarSesionDriveReanudable(uploadUrl: string, fileSize: number) {
+  try {
+    const response = await fetch(uploadUrl, {
+      method: "PUT",
+      headers: {
+        "Content-Length": "0",
+        "Content-Range": `bytes */${fileSize}`,
+      },
+      body: new Uint8Array(),
+      signal: AbortSignal.timeout(DRIVE_REQUEST_TIMEOUT_MS),
+    });
+    if (response.status === 200 || response.status === 201) {
+      return { completed: await response.json() as { id: string; name: string } };
+    }
+    if (response.status === 308) {
+      return { offset: obtenerOffsetConfirmadoDrive(response, fileSize) };
+    }
+    if (response.status === 404 || response.status === 410) return { expired: true };
+    return {};
+  } catch {
+    return {};
   }
+}
 
-  return uploadResponse.json() as Promise<{ id: string; name: string }>;
+function obtenerOffsetConfirmadoDrive(response: Response, fileSize: number) {
+  const match = /^bytes=0-(\d+)$/.exec(response.headers.get("Range") || "");
+  if (!match) return 0;
+  return Math.min(Number(match[1]) + 1, fileSize);
 }
 
 /** Obtiene Google credenciales dentro de Google Drive. */
