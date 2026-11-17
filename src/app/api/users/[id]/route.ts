@@ -163,6 +163,19 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
       },
     });
 
+    await prisma.auditLog.create({
+      data: {
+        userId: session.user.id,
+        userName: session.user.name || "Administrador",
+        action: "USER_ACCESS_UPDATED",
+        details: JSON.stringify({
+          targetUserId: userId,
+          changedFields: Object.keys(data).sort(),
+        }),
+        status: "SUCCESS",
+      },
+    });
+
     return NextResponse.json(sanitizarUsuarioAdministrativo(userWithGrants || updatedUser));
   } catch (error) {
     if (error instanceof ErrorEstadoCuenta) {
