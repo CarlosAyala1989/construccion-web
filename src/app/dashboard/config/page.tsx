@@ -98,7 +98,8 @@ export default function PaginaConfiguracion() {
       setGoogleClientId("");
       setGoogleClientSecret("");
     } else {
-      setSaveMessage("No se pudo guardar la configuración.");
+      const data = await res.json().catch(() => ({})) as { error?: string };
+      setSaveMessage(data.error || "No se pudo guardar la configuración.");
     }
     setIsSaving(false);
     setTimeout(() => setSaveMessage(""), 3000);
@@ -220,8 +221,16 @@ export default function PaginaConfiguracion() {
                 >
                   <option value="MANUAL">Manual (Ruta personalizada)</option>
                   <option value="GOOGLE_DRIVE">Google Drive</option>
-                  <option value="DROPBOX">Dropbox</option>
+                  {config.cloudProvider === "DROPBOX" && (
+                    <option value="DROPBOX" disabled>Dropbox (legado, no disponible)</option>
+                  )}
                 </select>
+                {config.cloudProvider === "DROPBOX" && (
+                  <p className="mt-2 text-xs text-amber-700">
+                    Esta configuración heredada puede consultarse, pero Dropbox está fuera de alcance y no admite nuevas configuraciones.
+                    Selecciona Manual o Google Drive antes de guardar cambios.
+                  </p>
+                )}
               </div>
 
               {saveMessage && (

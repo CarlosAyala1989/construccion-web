@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { obtenerSesionAdministrador, respuestaAdministradorNoAutorizado } from "@/lib/admin-session";
 import { obtenerTokenAccesoDrive, obtenerEstadoErrorGoogleDrive } from "@/lib/google-drive";
 import { sanitizarEspacioAdministrativo } from "@/lib/admin-public-data";
+import { interpretarRutaDestinoDisponible } from "@/lib/request-validation";
 
 /** Procesa GET para workspaces y produce la respuesta HTTP. */
 export async function GET() {
@@ -28,7 +29,12 @@ export async function POST(request: Request) {
 
   try {
     const data = await request.json();
-    const { name, cloudPath, defaultPassword, cloudFolderId, cloudRefreshToken } = data;
+    const { name, defaultPassword, cloudFolderId, cloudRefreshToken } = data;
+    const parsedCloudPath = interpretarRutaDestinoDisponible(data.cloudPath);
+    if (!parsedCloudPath.ok) {
+      return NextResponse.json({ error: parsedCloudPath.error }, { status: 400 });
+    }
+    const cloudPath = parsedCloudPath.value;
     const isGoogleDrive = String(cloudPath || "").startsWith("Google Drive:") || String(cloudPath || "").startsWith("Drive:");
 
     if (isGoogleDrive) {

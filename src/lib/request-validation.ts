@@ -41,7 +41,7 @@ export type ActualizacionConfiguracion = {
   compressionEnabled?: boolean;
   compressionThresholdMb?: number;
   deleteLocalAfterUpload?: boolean;
-  cloudProvider?: "MANUAL" | "GOOGLE_DRIVE" | "DROPBOX";
+  cloudProvider?: "MANUAL" | "GOOGLE_DRIVE";
   cloudCredentials?: string | null;
 };
 
@@ -61,7 +61,10 @@ export function interpretarActualizacionConfiguracion(input: unknown): Resultado
   if (input.deleteLocalAfterUpload !== undefined && typeof input.deleteLocalAfterUpload !== "boolean") {
     return { ok: false, error: "deleteLocalAfterUpload debe ser booleano." };
   }
-  if (input.cloudProvider !== undefined && !["MANUAL", "GOOGLE_DRIVE", "DROPBOX"].includes(input.cloudProvider as string)) {
+  if (input.cloudProvider === "DROPBOX") {
+    return { ok: false, error: "Dropbox no est\u00e1 disponible en esta versi\u00f3n." };
+  }
+  if (input.cloudProvider !== undefined && !["MANUAL", "GOOGLE_DRIVE"].includes(input.cloudProvider as string)) {
     return { ok: false, error: "cloudProvider no es v\u00e1lido." };
   }
   if (input.cloudCredentials !== undefined && input.cloudCredentials !== null &&
@@ -69,6 +72,20 @@ export function interpretarActualizacionConfiguracion(input: unknown): Resultado
     return { ok: false, error: "cloudCredentials debe ser texto o null y no exceder 65535 caracteres." };
   }
   return { ok: true, value: input as ActualizacionConfiguracion };
+}
+
+/** Valida destinos nuevos sin impedir que los registros heredados puedan consultarse. */
+export function interpretarRutaDestinoDisponible(input: unknown): Resultado<string> {
+  if (typeof input !== "string" || !input.trim()) {
+    return { ok: false, error: "La ruta de destino es obligatoria." };
+  }
+
+  const cloudPath = input.trim();
+  if (/^dropbox(?:\s*:|\s*$)/i.test(cloudPath)) {
+    return { ok: false, error: "Dropbox no est\u00e1 disponible para nuevos espacios de trabajo en esta versi\u00f3n." };
+  }
+
+  return { ok: true, value: cloudPath };
 }
 
 export type NuevaPolitica = {

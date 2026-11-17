@@ -56,9 +56,8 @@ export default function PaginaEspaciosTrabajo() {
 
   // Estado del modal selector de carpetas.
   const [showFolderPicker, setShowFolderPicker] = useState(false);
-  const [pickerTab, setPickerTab] = useState<"local" | "gdrive" | "dropbox">("local");
+  const [pickerTab, setPickerTab] = useState<"local" | "gdrive">("local");
   const [localPath, setLocalPath] = useState("");
-  const [dropboxPath, setDropboxPath] = useState("");
 
   // Modal del explorador de Google Drive.
   const [showDriveBrowser, setShowDriveBrowser] = useState(false);
@@ -125,7 +124,8 @@ export default function PaginaEspaciosTrabajo() {
       setDefaultPassword("");
       fetchWorkspaces();
     } else {
-      alert("Error al crear espacio de trabajo.");
+      const data = await res.json().catch(() => ({})) as { error?: string };
+      alert(data.error || "Error al crear espacio de trabajo.");
     }
   };
 
@@ -172,7 +172,6 @@ export default function PaginaEspaciosTrabajo() {
   // ─── Lógica del selector de carpetas ─────────
   const openFolderPicker = () => {
     setLocalPath("");
-    setDropboxPath("");
     setPickerTab("local");
     setShowFolderPicker(true);
   };
@@ -185,19 +184,6 @@ export default function PaginaEspaciosTrabajo() {
       return;
     }
     setCloudPath(`LOCAL: ${path}`);
-    setCloudFolderId("");
-    setCloudRefreshToken("");
-    setShowFolderPicker(false);
-  };
-
-  /** Gestiona dropbox selection durante la interacción con pantalla workspaces. */
-  const confirmDropboxSelection = () => {
-    const path = dropboxPath.trim();
-    if (!path) {
-      alert("Ingresa la ruta de Dropbox.");
-      return;
-    }
-    setCloudPath(`Dropbox: ${path}`);
     setCloudFolderId("");
     setCloudRefreshToken("");
     setShowFolderPicker(false);
@@ -268,17 +254,11 @@ export default function PaginaEspaciosTrabajo() {
     { label: "Servidor NAS", path: "//servidor/compartido/Gobernanza" },
   ];
 
-  const dropboxSuggestions = [
-    { label: "Raíz", path: "/" },
-    { label: "Empresa", path: "/Empresa" },
-    { label: "Documentos", path: "/Documentos/Escaneados" },
-  ];
-
   // Detecta el tipo que se mostrará a partir de cloudPath.
   const getPathBadge = (path: string) => {
     if (path.startsWith("LOCAL:")) return { label: "Local", color: "bg-emerald-100 text-emerald-800", icon: "workspaces" as const };
     if (path.startsWith("Google Drive:")) return { label: "Google Drive", color: "bg-blue-100 text-blue-800", icon: "upload" as const };
-    if (path.startsWith("Dropbox:")) return { label: "Dropbox", color: "bg-indigo-100 text-indigo-800", icon: "documents" as const };
+    if (/^Dropbox:/i.test(path)) return { label: "Dropbox heredado · no disponible", color: "bg-amber-100 text-amber-800", icon: "documents" as const };
     if (path.startsWith("Drive:")) return { label: "Google Drive", color: "bg-blue-100 text-blue-800", icon: "upload" as const };
     return { label: "Ruta", color: "bg-gray-100 text-gray-700", icon: "folder" as const };
   };
@@ -334,14 +314,13 @@ export default function PaginaEspaciosTrabajo() {
                 Google Drive
               </button>
               <button
-                onClick={() => setPickerTab("dropbox")}
-                className={`flex-1 py-3 text-sm font-medium text-center border-b-2 transition-colors ${
-                  pickerTab === "dropbox"
-                    ? "border-indigo-500 text-indigo-700 bg-indigo-50/50"
-                    : "border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50"
-                }`}
+                type="button"
+                disabled
+                aria-disabled="true"
+                title="Dropbox está fuera de alcance en esta versión"
+                className="flex-1 py-3 text-sm font-medium text-center border-b-2 border-transparent text-gray-400 bg-gray-50 cursor-not-allowed"
               >
-                Dropbox
+                Dropbox (no disponible)
               </button>
             </div>
 
@@ -429,45 +408,6 @@ export default function PaginaEspaciosTrabajo() {
                 </div>
               )}
 
-              {/* Pestaña de Dropbox */}
-              {pickerTab === "dropbox" && (
-                <div className="space-y-4">
-                  <div className="p-3 bg-indigo-50 rounded-lg border border-indigo-200">
-                    <p className="text-xs text-indigo-800">
-                      <strong>Dropbox:</strong> Ingresa la ruta dentro de tu cuenta Dropbox.
-                      Los documentos se encriptarán localmente antes de subirse.
-                    </p>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Ruta en Dropbox</label>
-                    <input
-                      type="text"
-                      value={dropboxPath}
-                      onChange={e => setDropboxPath(e.target.value)}
-                      placeholder="Ej. /Empresa/Documentos_Escaneados"
-                      className="w-full rounded-lg border border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm p-3 text-gray-900 bg-white"
-                    />
-                  </div>
-
-                  <div>
-                    <p className="text-xs font-medium text-gray-500 mb-2">Carpetas sugeridas:</p>
-                    <div className="grid grid-cols-2 gap-2">
-                      {dropboxSuggestions.map((s, i) => (
-                        <button
-                          key={i}
-                          type="button"
-                          onClick={() => setDropboxPath(s.path)}
-                          className="text-left p-2 rounded-lg border border-gray-200 hover:border-indigo-400 hover:bg-indigo-50 transition-colors"
-                        >
-                          <span className="text-xs font-medium text-gray-700">{s.label}</span>
-                          <span className="block text-xs text-gray-400 truncate">{s.path}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
             </div>
 
             {/* Aviso de información de seguridad */}
@@ -497,15 +437,6 @@ export default function PaginaEspaciosTrabajo() {
                   className="px-5 py-2 text-sm font-medium text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 shadow-sm"
                 >
                   ✓ Confirmar Ruta Local
-                </button>
-              )}
-              {pickerTab === "dropbox" && (
-                <button
-                  type="button"
-                  onClick={confirmDropboxSelection}
-                  className="px-5 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 shadow-sm"
-                >
-                  ✓ Confirmar Dropbox
                 </button>
               )}
             </div>
