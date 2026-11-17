@@ -7,6 +7,7 @@ import { getServerSession } from "next-auth/next";
 import { opcionesAutenticacion } from "@/lib/auth";
 import type { Prisma } from "@prisma/client";
 import { interpretarNuevaPolitica } from "@/lib/request-validation";
+import { sanitizarPoliticaAdministrativa } from "@/lib/admin-public-data";
 
 /** Resuelve la petición HTTP GET de policies y devuelve el resultado o error correspondiente. */
 export async function GET(request: NextRequest) {
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest) {
     }
   });
 
-  return NextResponse.json(policies);
+  return NextResponse.json(policies.map(sanitizarPoliticaAdministrativa));
 }
 
 /** Resuelve la petición HTTP POST de policies y devuelve el resultado o error correspondiente. */
@@ -83,7 +84,7 @@ export async function POST(request: Request) {
       }
     });
 
-    return NextResponse.json(newPolicy, { status: 201 });
+    return NextResponse.json(sanitizarPoliticaAdministrativa(newPolicy), { status: 201 });
   } catch {
     return NextResponse.json({ error: "Error al crear política de seguridad" }, { status: 500 });
   }

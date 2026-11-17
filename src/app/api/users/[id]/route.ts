@@ -12,6 +12,7 @@ import {
   reemplazarPermisosContrasenaUsuario,
 } from "@/lib/document-access";
 import { interpretarActualizacionUsuario } from "@/lib/request-validation";
+import { sanitizarUsuarioAdministrativo } from "@/lib/admin-public-data";
 import {
   ErrorEstadoCuenta,
   cambiarEstadoCuentaUsuario,
@@ -162,7 +163,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
       },
     });
 
-    return NextResponse.json(userWithGrants || updatedUser);
+    return NextResponse.json(sanitizarUsuarioAdministrativo(userWithGrants || updatedUser));
   } catch (error) {
     if (error instanceof ErrorEstadoCuenta) {
       return NextResponse.json({ error: error.message }, { status: error.httpStatus });

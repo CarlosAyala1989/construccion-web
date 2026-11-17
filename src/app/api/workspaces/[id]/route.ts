@@ -7,6 +7,7 @@ import { getServerSession } from "next-auth/next";
 import { opcionesAutenticacion } from "@/lib/auth";
 import { ROL_ACCESO_VISOR_WEB, ACCESO_DOCUMENTOS_POR_CONTRASENA, crearClaveCredencialPredeterminada } from "@/lib/document-access";
 import { obtenerTokenAccesoDrive, obtenerEstadoErrorGoogleDrive } from "@/lib/google-drive";
+import { sanitizarEspacioAdministrativo } from "@/lib/admin-public-data";
 
 /** Procesa PATCH para workspaces/[id] y produce la respuesta HTTP. */
 export async function PATCH(request: Request, props: { params: Promise<{ id: string }> }) {
@@ -72,7 +73,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
         }
       });
 
-      return NextResponse.json(updatedWorkspace);
+      return NextResponse.json(sanitizarEspacioAdministrativo(updatedWorkspace));
     }
 
     // En Prisma, para actualizar una relación muchos a muchos, usamos "set" 
@@ -85,7 +86,21 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
         }
       },
       include: {
-        users: true
+        users: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+            isActive: true,
+            accessRole: true,
+            documentAccessMode: true,
+            twoFactorEnabled: true,
+            twoFactorConfirmedAt: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+        }
       }
     });
 
@@ -137,7 +152,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
       }
     });
 
-    return NextResponse.json(updatedWorkspace);
+    return NextResponse.json(sanitizarEspacioAdministrativo(updatedWorkspace));
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Error al actualizar el espacio de trabajo" },

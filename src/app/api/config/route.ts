@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
 import { opcionesAutenticacion } from "@/lib/auth";
 import { interpretarActualizacionConfiguracion } from "@/lib/request-validation";
+import { sanitizarConfiguracionAdministrativa } from "@/lib/admin-public-data";
 
 // GET /api/config — Obtiene la configuración actual del sistema.
 export async function GET() {
@@ -29,7 +30,7 @@ export async function GET() {
     });
   }
 
-  return NextResponse.json(config);
+  return NextResponse.json(sanitizarConfiguracionAdministrativa(config));
 }
 
 // PATCH /api/config — Actualiza la configuración del sistema.
@@ -101,7 +102,7 @@ export async function PATCH(request: Request) {
       }
     });
 
-    return NextResponse.json(config);
+    return NextResponse.json(sanitizarConfiguracionAdministrativa(config));
   } catch {
     return NextResponse.json({ error: "Error al actualizar configuración" }, { status: 500 });
   }

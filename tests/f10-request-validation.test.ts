@@ -6,6 +6,7 @@ import {
   interpretarActualizacionUsuario,
   interpretarNuevaNomenclatura,
   interpretarNuevaPolitica,
+  interpretarPaginacionBitacora,
 } from "../src/lib/request-validation";
 
 test("F10 acepta una configuraci\u00f3n parcial v\u00e1lida y conserva tipos estrictos", () => {
@@ -103,4 +104,24 @@ test("F10 neutraliza f\u00f3rmulas y escapa todas las celdas del CSV", () => {
   assert.equal(codificarCeldaCsv("  +SUM(1,2)"), "\"'  +SUM(1,2)\"");
   assert.equal(codificarCeldaCsv("texto, con coma"), "\"texto, con coma\"");
   assert.equal(construirCsv([["ID", "Detalle"], ["-1+2", "normal"]]), "\"ID\",\"Detalle\"\n\"'-1+2\",\"normal\"");
+});
+
+test("F10 aplica valores predeterminados y acepta l\u00edmites v\u00e1lidos de bit\u00e1cora", () => {
+  assert.deepEqual(interpretarPaginacionBitacora(null, null), { ok: true, value: { page: 1, limit: 50 } });
+  assert.deepEqual(interpretarPaginacionBitacora("2", "100"), { ok: true, value: { page: 2, limit: 100 } });
+});
+
+test("F10 rechaza p\u00e1ginas y l\u00edmites negativos, no num\u00e9ricos, parciales o excesivos", () => {
+  for (const [page, limit] of [
+    ["0", "50"],
+    ["-1", "50"],
+    ["NaN", "50"],
+    ["2abc", "50"],
+    ["1", "0"],
+    ["1", "-5"],
+    ["1", "101"],
+    ["1", "1.5"],
+  ] as const) {
+    assert.equal(interpretarPaginacionBitacora(page, limit).ok, false);
+  }
 });

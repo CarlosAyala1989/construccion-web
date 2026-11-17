@@ -18,14 +18,7 @@ import {
   ROL_USUARIO_PREDETERMINADO,
   interpretarSolicitudCrearUsuario,
 } from "@/lib/user-creation";
-
-function sanitizarUsuario<T extends { password: string; twoFactorSecret: string | null }>(user: T) {
-  const safeEntries = Object.entries(user).filter(
-    ([field]) => field !== "password" && field !== "twoFactorSecret",
-  );
-
-  return Object.fromEntries(safeEntries) as Omit<T, "password" | "twoFactorSecret">;
-}
+import { sanitizarUsuarioAdministrativo } from "@/lib/admin-public-data";
 
 /** Gestiona espacio de trabajo ids durante la interacción con users. */
 async function validarIdsEspaciosTrabajo(workspaceIds: string[]) {
@@ -53,7 +46,7 @@ export async function GET() {
     orderBy: { createdAt: "desc" },
   });
 
-  return NextResponse.json(users.map(sanitizarUsuario));
+  return NextResponse.json(users.map(sanitizarUsuarioAdministrativo));
 }
 
 /**
@@ -145,7 +138,7 @@ export async function POST(request: Request) {
       },
     });
 
-    return NextResponse.json(sanitizarUsuario(userWithGrants || newUser), { status: 201 });
+    return NextResponse.json(sanitizarUsuarioAdministrativo(userWithGrants || newUser), { status: 201 });
   } catch (error) {
     console.error("[RF-01] Error al crear usuario", {
       actorUserId: session.user.id,

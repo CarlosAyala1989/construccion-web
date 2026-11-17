@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
 import { opcionesAutenticacion } from "@/lib/auth";
 import { obtenerTokenAccesoDrive, obtenerEstadoErrorGoogleDrive } from "@/lib/google-drive";
+import { sanitizarEspacioAdministrativo } from "@/lib/admin-public-data";
 
 /** Procesa GET para workspaces y produce la respuesta HTTP. */
 export async function GET() {
@@ -19,7 +20,7 @@ export async function GET() {
     orderBy: { name: "asc" }
   });
 
-  return NextResponse.json(workspaces);
+  return NextResponse.json(workspaces.map(sanitizarEspacioAdministrativo));
 }
 
 /** Procesa POST para workspaces y produce la respuesta HTTP. */
@@ -67,7 +68,7 @@ export async function POST(request: Request) {
       }
     });
 
-    return NextResponse.json(newWorkspace, { status: 201 });
+    return NextResponse.json(sanitizarEspacioAdministrativo(newWorkspace), { status: 201 });
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Error al crear espacio de trabajo" },

@@ -7,6 +7,7 @@ import { getServerSession } from "next-auth/next";
 import { opcionesAutenticacion } from "@/lib/auth";
 import type { Prisma } from "@prisma/client";
 import { autenticarSincronizacion } from "@/lib/sync-auth";
+import { interpretarPaginacionBitacora } from "@/lib/request-validation";
 
 // GET /api/logs — Visor forense de bitácoras de auditoría con filtros.
 export async function GET(request: NextRequest) {
@@ -22,8 +23,11 @@ export async function GET(request: NextRequest) {
   const workspaceId = searchParams.get("workspaceId");
   const dateFrom = searchParams.get("dateFrom");
   const dateTo = searchParams.get("dateTo");
-  const page = parseInt(searchParams.get("page") || "1");
-  const limit = parseInt(searchParams.get("limit") || "50");
+  const pagination = interpretarPaginacionBitacora(searchParams.get("page"), searchParams.get("limit"));
+  if (!pagination.ok) {
+    return NextResponse.json({ error: pagination.error }, { status: 400 });
+  }
+  const { page, limit } = pagination.value;
 
   // Construye la cláusula where de forma dinámica.
   const where: Prisma.AuditLogWhereInput = {};

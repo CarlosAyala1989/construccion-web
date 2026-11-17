@@ -10,7 +10,7 @@ type PoliticaVista = {
   id: string;
   type: string;
   target: string;
-  password: string;
+  passwordConfigured: boolean;
   priority: number;
   workspaceId: string | null;
   workspace: { name: string } | null;
@@ -117,7 +117,7 @@ export default function PaginaPoliticas() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700">Contraseña de Reemplazo</label>
-              <input type="text" required value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 border text-gray-900 bg-white" />
+              <input type="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 border text-gray-900 bg-white" />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700">Prioridad</label>
@@ -174,7 +174,9 @@ export default function PaginaPoliticas() {
                       <span className="text-xs text-gray-400">Global</span>
                     )}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 font-mono">{pol.password}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    {pol.passwordConfigured ? "Configurada" : "No configurada"}
+                  </td>
                   <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                     <button
                       onClick={() => handleDelete(pol.id)}

@@ -12,7 +12,7 @@ type ConfiguracionVista = {
   compressionThresholdMb: number;
   deleteLocalAfterUpload: boolean;
   cloudProvider: string;
-  cloudCredentials?: string | null;
+  cloudCredentialsConfigured: boolean;
 };
 
 /** Contrato de datos CampoNomenclaturaVista utilizado por la pantalla. */
@@ -38,7 +38,7 @@ export default function PaginaConfiguracion() {
   const [newFieldRequired, setNewFieldRequired] = useState(true);
   const [newFieldSeparator, setNewFieldSeparator] = useState("_");
 
-  // Credenciales de Google (analizadas desde el JSON config.cloudCredentials).
+  // Credenciales nuevas; las almacenadas nunca regresan al navegador.
   const [googleClientId, setGoogleClientId] = useState("");
   const [googleClientSecret, setGoogleClientSecret] = useState("");
 
@@ -47,14 +47,8 @@ export default function PaginaConfiguracion() {
     if (res.ok) {
       const data = await res.json();
       setConfig(data);
-      // Analiza las credenciales de la nube.
-      if (data.cloudCredentials) {
-        try {
-          const creds = JSON.parse(data.cloudCredentials);
-          setGoogleClientId(creds.clientId || "");
-          setGoogleClientSecret(creds.clientSecret || "");
-        } catch { /* Ignora los errores de análisis del JSON de credenciales. */ }
-      }
+      setGoogleClientId("");
+      setGoogleClientSecret("");
     }
     setIsLoading(false);
   }, []);
@@ -76,24 +70,33 @@ export default function PaginaConfiguracion() {
     setIsSaving(true);
     setSaveMessage("");
 
+    const clientId = googleClientId.trim();
+    const clientSecret = googleClientSecret.trim();
+    if ((clientId && !clientSecret) || (!clientId && clientSecret)) {
+      setSaveMessage("Debes ingresar Client ID y Client Secret juntos.");
+      setIsSaving(false);
+      return;
+    }
+
+    const payload: Record<string, unknown> = {
+      compressionEnabled: config.compressionEnabled,
+      compressionThresholdMb: config.compressionThresholdMb,
+      deleteLocalAfterUpload: config.deleteLocalAfterUpload,
+      cloudProvider: config.cloudProvider,
+    };
+    if (clientId && clientSecret) payload.cloudCredentials = JSON.stringify({ clientId, clientSecret });
+
     const res = await fetch("/api/config", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        compressionEnabled: config.compressionEnabled,
-        compressionThresholdMb: config.compressionThresholdMb,
-        deleteLocalAfterUpload: config.deleteLocalAfterUpload,
-        cloudProvider: config.cloudProvider,
-        cloudCredentials: JSON.stringify({
-          clientId: googleClientId.trim(),
-          clientSecret: googleClientSecret.trim(),
-        }),
-      }),
+      body: JSON.stringify(payload),
     });
 
     if (res.ok) {
       setSaveMessage("Configuración guardada correctamente.");
       setConfig(await res.json());
+      setGoogleClientId("");
+      setGoogleClientSecret("");
     } else {
       setSaveMessage("No se pudo guardar la configuración.");
     }
@@ -271,15 +274,15 @@ export default function PaginaConfiguracion() {
               <p className="text-xs text-gray-400 mt-1">Necesario para que el escritorio refresque tokens automáticamente</p>
             </div>
 
-            {googleClientId && googleClientSecret && (
+            {(config?.cloudCredentialsConfigured || (googleClientId && googleClientSecret)) && (
               <div className="p-3 bg-green-50 border border-green-200 rounded-md">
                 <p className="text-xs text-green-700">
-                  Credenciales configuradas. El programa de escritorio podrá subir archivos a Google Drive usando los tokens almacenados en cada espacio de trabajo.
+                  Credenciales configuradas. Por seguridad no se muestran; deja ambos campos vacíos para conservarlas.
                 </p>
               </div>
             )}
 
-            {(!googleClientId || !googleClientSecret) && (
+            {!config?.cloudCredentialsConfigured && (!googleClientId || !googleClientSecret) && (
               <div className="p-3 bg-amber-50 border border-amber-200 rounded-md">
                 <p className="text-xs text-amber-700">
                   Sin credenciales configuradas. El escritorio no podrá subir archivos a Google Drive automáticamente.

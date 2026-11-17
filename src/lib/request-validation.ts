@@ -177,3 +177,20 @@ export function interpretarActualizacionUsuario(input: unknown): Resultado<Actua
   }
   return { ok: true, value };
 }
+
+export const LIMITE_MAXIMO_BITACORA = 100;
+
+export function interpretarPaginacionBitacora(pageValue: string | null, limitValue: string | null): Resultado<{ page: number; limit: number }> {
+  const pageText = pageValue ?? "1";
+  const limitText = limitValue ?? "50";
+  if (!/^[1-9]\d*$/.test(pageText)) return { ok: false, error: "page debe ser un entero positivo." };
+  if (!/^[1-9]\d*$/.test(limitText)) return { ok: false, error: "limit debe ser un entero positivo." };
+
+  const page = Number(pageText);
+  const limit = Number(limitText);
+  if (!Number.isSafeInteger(page)) return { ok: false, error: "page excede el rango permitido." };
+  if (!Number.isSafeInteger(limit) || limit > LIMITE_MAXIMO_BITACORA) {
+    return { ok: false, error: `limit debe estar entre 1 y ${LIMITE_MAXIMO_BITACORA}.` };
+  }
+  return { ok: true, value: { page, limit } };
+}
