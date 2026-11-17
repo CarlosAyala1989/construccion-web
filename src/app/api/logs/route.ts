@@ -7,6 +7,10 @@ import { obtenerSesionAdministrador, respuestaAdministradorNoAutorizado } from "
 import type { Prisma } from "@prisma/client";
 import { autenticarSincronizacion } from "@/lib/sync-auth";
 import { interpretarPaginacionBitacora } from "@/lib/request-validation";
+import {
+  construirIdAuditoriaSincronizacion,
+  interpretarIdOperacion,
+} from "@/lib/sync-idempotency";
 
 // GET /api/logs — Visor forense de bitácoras de auditoría con filtros.
 export async function GET(request: NextRequest) {
@@ -71,20 +75,34 @@ export async function POST(request: Request) {
 
   try {
     const data = await request.json();
-    const { userId, userName, action, details, status, workspaceId } = data;
+    const { operationId, userId, userName, action, details, status, workspaceId } = data;
+    const parsedOperationId = interpretarIdOperacion(operationId);
+    if (!parsedOperationId.ok) {
+      return NextResponse.json({ error: parsedOperationId.error }, { status: 400 });
+    }
+    if (typeof action !== "string" || !action.trim()) {
+      return NextResponse.json({ error: "action es obligatorio." }, { status: 400 });
+    }
+    const id = construirIdAuditoriaSincronizacion("log", parsedOperationId.value);
 
-    const log = await prisma.auditLog.create({
-      data: {
+    const created = await prisma.auditLog.createMany({
+      data: [{
+        id,
         userId,
         userName,
-        action,
-        details,
+        action: action.trim(),
+        details: typeof details === "string" ? details : (JSON.stringify(details) ?? "null"),
         status: status || "SUCCESS",
         workspaceId,
-      }
+      }],
+      skipDuplicates: true,
     });
 
-    return NextResponse.json(log, { status: 201 });
+    return NextResponse.json({
+      success: true,
+      logId: id,
+      duplicate: created.count === 0,
+    }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "Error al crear registro de auditoría" }, { status: 500 });
   }
