@@ -6,6 +6,7 @@ import { randomUUID } from "crypto";
 import { mkdtemp, readFile, rm, writeFile } from "fs/promises";
 import os from "os";
 import path from "path";
+import { pathToFileURL } from "url";
 import { promisify } from "util";
 import type { ContrasenaCandidata } from "@/lib/document-access";
 
@@ -25,8 +26,12 @@ const CODIGO_CONTRASENA_PDF_INVALIDA = 1;
 const CODIGO_CONTRASENA_PDF_REQUERIDA = 2;
 const HTTP_ERROR_INTERNO_SERVIDOR = 500;
 const HTTP_ENTIDAD_NO_PROCESABLE = 422;
-const STANDARD_FONT_DATA_URL = path.join(process.cwd(), "node_modules", "pdfjs-dist", "standard_fonts", path.sep);
-const CMAP_URL = path.join(process.cwd(), "node_modules", "pdfjs-dist", "cmaps", path.sep);
+const STANDARD_FONT_DATA_URL = pathToFileURL(
+  path.join(process.cwd(), "node_modules", "pdfjs-dist", "standard_fonts") + path.sep
+).href;
+const CMAP_URL = pathToFileURL(
+  path.join(process.cwd(), "node_modules", "pdfjs-dist", "cmaps") + path.sep
+).href;
 
 /** Describe los campos y tipos de PDF rewrite result. */
 export type ResultadoReescrituraPdf = {

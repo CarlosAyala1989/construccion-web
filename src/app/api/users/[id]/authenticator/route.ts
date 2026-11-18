@@ -49,7 +49,6 @@ export async function POST(_request: Request, props: { params: Promise<{ id: str
           twoFactorSecret: cifrarCampoSecreto("User", "twoFactorSecret", id, secret),
           twoFactorEnabled: false,
           twoFactorConfirmedAt: null,
-          authorizationVersion: { increment: 1 },
         },
       });
     }
