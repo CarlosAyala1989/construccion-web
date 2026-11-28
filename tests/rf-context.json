@@ -1,0 +1,579 @@
+{
+  "schemaVersion": 1,
+  "application": "web",
+  "tests": {
+    "rf01-user-creation.unit.test.ts": {
+      "id": "rf01-unit",
+      "requirementId": "RF-01",
+      "title": "Creación de Perfiles de Usuario",
+      "requirement": "Solo el administrador puede crear usuarios; no existe auto-registro.",
+      "application": "web",
+      "category": "unit",
+      "categoryLabel": "Unitaria",
+      "file": "rf01-user-creation.unit.test.ts",
+      "scenario": "Payloads nulos, listas, email inválido, contraseña corta, rol de acceso ADMIN y workspaceIds inválidos; rechaza datos inválidos, recorta el nombre y deduplica espacios.",
+      "preparation": "Se usa una sesión controlada, un espacio sintético y un doble de Prisma; bcrypt se ejecuta realmente.",
+      "checks": [
+        "unitaria valida datos y normaliza espacios sin aceptar roles de acceso inventados"
+      ],
+      "importance": "Rechazar entradas inválidas antes de crear cuentas.",
+      "scope": "Prisma y la sesión se simulan; se ejecutan el handler real, bcrypt y los permisos. No se prueba el formulario visual ni una transacción MariaDB real.",
+      "workload": null
+    },
+    "rf01-user-creation.integration.test.ts": {
+      "id": "rf01-integration",
+      "requirementId": "RF-01",
+      "title": "Creación de Perfiles de Usuario",
+      "requirement": "Solo el administrador puede crear usuarios; no existe auto-registro.",
+      "application": "web",
+      "category": "integration",
+      "categoryLabel": "Integración",
+      "file": "rf01-user-creation.integration.test.ts",
+      "scenario": "ADMIN solicita nuevo@example.test con clave sintética y espacio-1; crea EMPLOYEE con hash bcrypt verificable, asociación de espacio y USER_CREATED; la respuesta omite password y twoFactorSecret.",
+      "preparation": "Se usa una sesión controlada, un espacio sintético y un doble de Prisma; bcrypt se ejecuta realmente.",
+      "checks": [
+        "integracion crea perfil con hash, espacio y auditoria sin devolver secretos"
+      ],
+      "importance": "Conservar permisos y auditoría sin devolver credenciales.",
+      "scope": "Prisma y la sesión se simulan; se ejecutan el handler real, bcrypt y los permisos. No se prueba el formulario visual ni una transacción MariaDB real.",
+      "workload": null
+    },
+    "rf01-user-creation.functional.test.ts": {
+      "id": "rf01-functional",
+      "requirementId": "RF-01",
+      "title": "Creación de Perfiles de Usuario",
+      "requirement": "Solo el administrador puede crear usuarios; no existe auto-registro.",
+      "application": "web",
+      "category": "functional",
+      "categoryLabel": "Funcional",
+      "file": "rf01-user-creation.functional.test.ts",
+      "scenario": "Correo existente, espacio inexistente y JSON truncado; devuelve 409/400 sin crear perfiles ni auditorías.",
+      "preparation": "Se usa una sesión controlada, un espacio sintético y un doble de Prisma; bcrypt se ejecuta realmente.",
+      "checks": [
+        "funcional rechaza duplicados, JSON invalido y espacios inexistentes sin crear cuentas"
+      ],
+      "importance": "Evitar altas duplicadas o vinculadas a espacios inexistentes.",
+      "scope": "Prisma y la sesión se simulan; se ejecutan el handler real, bcrypt y los permisos. No se prueba el formulario visual ni una transacción MariaDB real.",
+      "workload": null
+    },
+    "rf01-user-creation.performance.test.ts": {
+      "id": "rf01-performance",
+      "requirementId": "RF-01",
+      "title": "Creación de Perfiles de Usuario",
+      "requirement": "Solo el administrador puede crear usuarios; no existe auto-registro.",
+      "application": "web",
+      "category": "performance",
+      "categoryLabel": "Rendimiento/estrés",
+      "file": "rf01-user-creation.performance.test.ts",
+      "scenario": "Diez altas con correos distintos, bcrypt real y persistencia simulada; diez IDs y auditorías en menos de 15 segundos.",
+      "preparation": "Se usa una sesión controlada, un espacio sintético y un doble de Prisma; bcrypt se ejecuta realmente.",
+      "checks": [
+        "rendimiento crea diez perfiles con bcrypt real y persistencia simulada"
+      ],
+      "importance": "Detectar regresiones del alta y del hash al repetir operaciones.",
+      "scope": "Prisma y la sesión se simulan; se ejecutan el handler real, bcrypt y los permisos. No se prueba el formulario visual ni una transacción MariaDB real.",
+      "workload": {
+        "amount": 10,
+        "unit": "altas",
+        "assertionBudgetSeconds": 15,
+        "scope": "Lote sintético local; el límite se verifica dentro del caso y no incluye el arranque del lanzador."
+      }
+    },
+    "rf01-user-creation.acceptance.test.ts": {
+      "id": "rf01-acceptance",
+      "requirementId": "RF-01",
+      "title": "Creación de Perfiles de Usuario",
+      "requirement": "Solo el administrador puede crear usuarios; no existe auto-registro.",
+      "application": "web",
+      "category": "acceptance",
+      "categoryLabel": "Aceptación",
+      "file": "rf01-user-creation.acceptance.test.ts",
+      "scenario": "Sin sesión o con EMPLOYEE devuelve 403; ADMIN crea WEB_VIEWER con grant DEFAULT:espacio-1 y un campo role=ADMIN no eleva el rol del perfil creado.",
+      "preparation": "Se usa una sesión controlada, un espacio sintético y un doble de Prisma; bcrypt se ejecuta realmente.",
+      "checks": [
+        "aceptacion solo ADMIN crea usuarios y no puede elevar el rol del perfil creado"
+      ],
+      "importance": "Reservar la creación al administrador e impedir elevación de privilegios.",
+      "scope": "Prisma y la sesión se simulan; se ejecutan el handler real, bcrypt y los permisos. No se prueba el formulario visual ni una transacción MariaDB real.",
+      "workload": null
+    },
+    "rf02-user-status.unit.test.ts": {
+      "id": "rf02-unit",
+      "requirementId": "RF-02",
+      "title": "Desactivación Lógica de Cuenta",
+      "requirement": "Permite desactivar una cuenta mediante Soft Delete sin eliminarla físicamente, conservando su historial y trazabilidad.",
+      "application": "web",
+      "category": "unit",
+      "categoryLabel": "Unitaria",
+      "file": "rf02-user-status.unit.test.ts",
+      "scenario": "Cuerpos `{ isActive: false }`, `{ isActive: \"false\" }`, un campo extra y `null`; acepta solo el booleano esperado.",
+      "preparation": "Se crean usuarios y una transacción de base de datos en memoria, con una lista de auditoría observable.",
+      "checks": [
+        "unitaria valida el cuerpo y solo admite un booleano isActive"
+      ],
+      "importance": "Evitar interpretar cadenas o campos inesperados como cambios de estado.",
+      "scope": "Verifica que una cuenta pueda desactivarse sin borrarla, manteniendo su identidad y la auditoría.",
+      "workload": null
+    },
+    "rf02-user-status.integration.test.ts": {
+      "id": "rf02-integration",
+      "requirementId": "RF-02",
+      "title": "Desactivación Lógica de Cuenta",
+      "requirement": "Permite desactivar una cuenta mediante Soft Delete sin eliminarla físicamente, conservando su historial y trazabilidad.",
+      "application": "web",
+      "category": "integration",
+      "categoryLabel": "Integración",
+      "file": "rf02-user-status.integration.test.ts",
+      "scenario": "Usuario `usuario-1` con rol ordinario, actor `admin-1` y solicitud de desactivación; verifica que no se borre, quede inactivo y se registre `USER_DEACTIVATED`. Incluye otro caso que rechaza desactivar un usuario `ADMIN` sin auditar.",
+      "preparation": "Se crean usuarios y una transacción de base de datos en memoria, con una lista de auditoría observable.",
+      "checks": [
+        "integracion conserva la cuenta y audita la desactivacion",
+        "integracion rechaza cambios de estado para cuentas administradoras"
+      ],
+      "importance": "Desactivar conservando identidad y trazabilidad; proteger administradores.",
+      "scope": "Verifica que una cuenta pueda desactivarse sin borrarla, manteniendo su identidad y la auditoría.",
+      "workload": null
+    },
+    "rf02-user-status.functional.test.ts": {
+      "id": "rf02-functional",
+      "requirementId": "RF-02",
+      "title": "Desactivación Lógica de Cuenta",
+      "requirement": "Permite desactivar una cuenta mediante Soft Delete sin eliminarla físicamente, conservando su historial y trazabilidad.",
+      "application": "web",
+      "category": "functional",
+      "categoryLabel": "Funcional",
+      "file": "rf02-user-status.functional.test.ts",
+      "scenario": "Cuenta `usuario-2` que ya está inactiva; repetir la desactivación no crea una transición ni otra auditoría, y devuelve el mensaje idempotente.",
+      "preparation": "Se crean usuarios y una transacción de base de datos en memoria, con una lista de auditoría observable.",
+      "checks": [
+        "funcional no registra una transicion cuando la cuenta ya esta desactivada"
+      ],
+      "importance": "Permitir reintentos sin duplicar transiciones ni auditoría.",
+      "scope": "Verifica que una cuenta pueda desactivarse sin borrarla, manteniendo su identidad y la auditoría.",
+      "workload": null
+    },
+    "rf02-user-status.performance.test.ts": {
+      "id": "rf02-performance",
+      "requirementId": "RF-02",
+      "title": "Desactivación Lógica de Cuenta",
+      "requirement": "Permite desactivar una cuenta mediante Soft Delete sin eliminarla físicamente, conservando su historial y trazabilidad.",
+      "application": "web",
+      "category": "performance",
+      "categoryLabel": "Rendimiento/estrés",
+      "file": "rf02-user-status.performance.test.ts",
+      "scenario": "250 usuarios sintéticos, desactivados secuencialmente mediante una transacción en memoria; confirma 250 auditorías en menos de 5 segundos.",
+      "preparation": "Se crean usuarios y una transacción de base de datos en memoria, con una lista de auditoría observable.",
+      "checks": [
+        "rendimiento procesa doscientas cincuenta transiciones simuladas"
+      ],
+      "importance": "Detectar pérdidas de auditoría o lentitud en lotes de desactivación.",
+      "scope": "Verifica que una cuenta pueda desactivarse sin borrarla, manteniendo su identidad y la auditoría.",
+      "workload": {
+        "amount": 250,
+        "unit": "transiciones",
+        "assertionBudgetSeconds": 5,
+        "scope": "Lote sintético local; el límite se verifica dentro del caso y no incluye el arranque del lanzador."
+      }
+    },
+    "rf02-user-status.acceptance.test.ts": {
+      "id": "rf02-acceptance",
+      "requirementId": "RF-02",
+      "title": "Desactivación Lógica de Cuenta",
+      "requirement": "Permite desactivar una cuenta mediante Soft Delete sin eliminarla físicamente, conservando su historial y trazabilidad.",
+      "application": "web",
+      "category": "acceptance",
+      "categoryLabel": "Aceptación",
+      "file": "rf02-user-status.acceptance.test.ts",
+      "scenario": "Usuario `usuario-3`: desactivar y reactivar; conserva el mismo ID, una sola cuenta y las dos acciones de auditoría en orden.",
+      "preparation": "Se crean usuarios y una transacción de base de datos en memoria, con una lista de auditoría observable.",
+      "checks": [
+        "aceptacion permite reactivar la misma identidad y preserva ambas auditorias"
+      ],
+      "importance": "Mantener la identidad de la cuenta durante desactivación y reactivación.",
+      "scope": "Verifica que una cuenta pueda desactivarse sin borrarla, manteniendo su identidad y la auditoría.",
+      "workload": null
+    },
+    "rf14-local-file-collision.unit.test.ts": {
+      "id": "rf14-unit",
+      "requirementId": "RF-14",
+      "title": "Prevención de Colisiones de Archivos",
+      "requirement": "El sistema evita sobrescribir documentos existentes; ante nombres duplicados agrega sufijos como _v2, _v3, etc.",
+      "application": "web",
+      "category": "unit",
+      "categoryLabel": "Unitaria",
+      "file": "rf14-local-file-collision.unit.test.ts",
+      "scenario": "Nombres `carpeta/acta:2026?.PDF` y `sin-extension`; comprueba limpieza de caracteres y extensión `.pdf`.",
+      "preparation": "Se usa un repositorio local temporal con bytes sintéticos de nombres .pdf; estos casos no validan la estructura PDF.",
+      "checks": [
+        "unitaria limpia caracteres no validos y conserva la extension PDF"
+      ],
+      "importance": "Normalizar nombres antes de almacenarlos.",
+      "scope": "Verifica que almacenar un documento con un nombre existente produzca una nueva versión y conserve íntegros los documentos previos.",
+      "workload": null
+    },
+    "rf14-local-file-collision.integration.test.ts": {
+      "id": "rf14-integration",
+      "requirementId": "RF-14",
+      "title": "Prevención de Colisiones de Archivos",
+      "requirement": "El sistema evita sobrescribir documentos existentes; ante nombres duplicados agrega sufijos como _v2, _v3, etc.",
+      "application": "web",
+      "category": "integration",
+      "categoryLabel": "Integración",
+      "file": "rf14-local-file-collision.integration.test.ts",
+      "scenario": "Escribe `acta.pdf` con contenido sintético, lo lee y lista; también intenta leer el identificador codificado `../fuera.pdf` y comprueba que se rechace. Usa un directorio temporal.",
+      "preparation": "Se usa un repositorio local temporal con bytes sintéticos de nombres .pdf; estos casos no validan la estructura PDF.",
+      "checks": [
+        "integracion escribe, lee y lista un documento local",
+        "integracion rechaza una ruta codificada fuera del espacio local"
+      ],
+      "importance": "Verificar lectura, escritura y límites del repositorio local.",
+      "scope": "Verifica que almacenar un documento con un nombre existente produzca una nueva versión y conserve íntegros los documentos previos.",
+      "workload": null
+    },
+    "rf14-local-file-collision.functional.test.ts": {
+      "id": "rf14-functional",
+      "requirementId": "RF-14",
+      "title": "Prevención de Colisiones de Archivos",
+      "requirement": "El sistema evita sobrescribir documentos existentes; ante nombres duplicados agrega sufijos como _v2, _v3, etc.",
+      "application": "web",
+      "category": "functional",
+      "categoryLabel": "Funcional",
+      "file": "rf14-local-file-collision.functional.test.ts",
+      "scenario": "Escribe dos contenidos (`original`, `duplicado`) con el nombre `contrato.pdf`; comprueba `contrato.pdf` y `contrato_v2.pdf` y que ambos contenidos sigan disponibles.",
+      "preparation": "Se usa un repositorio local temporal con bytes sintéticos de nombres .pdf; estos casos no validan la estructura PDF.",
+      "checks": [
+        "funcional agrega el sufijo v2 y mantiene ambos contenidos"
+      ],
+      "importance": "Conservar el documento previo al recibir otro del mismo nombre.",
+      "scope": "Verifica que almacenar un documento con un nombre existente produzca una nueva versión y conserve íntegros los documentos previos.",
+      "workload": null
+    },
+    "rf14-local-file-collision.performance.test.ts": {
+      "id": "rf14-performance",
+      "requirementId": "RF-14",
+      "title": "Prevención de Colisiones de Archivos",
+      "requirement": "El sistema evita sobrescribir documentos existentes; ante nombres duplicados agrega sufijos como _v2, _v3, etc.",
+      "application": "web",
+      "category": "performance",
+      "categoryLabel": "Rendimiento/estrés",
+      "file": "rf14-local-file-collision.performance.test.ts",
+      "scenario": "250 documentos sintéticos `folio-N.pdf` en paralelo dentro de un directorio temporal; comprueba 250 nombres únicos en menos de 10 segundos.",
+      "preparation": "Se usa un repositorio local temporal con bytes sintéticos de nombres .pdf; estos casos no validan la estructura PDF.",
+      "checks": [
+        "rendimiento almacena doscientas cincuenta archivos distintos"
+      ],
+      "importance": "Detectar errores al almacenar archivos de nombres distintos en paralelo.",
+      "scope": "Verifica que almacenar un documento con un nombre existente produzca una nueva versión y conserve íntegros los documentos previos.",
+      "workload": {
+        "amount": 250,
+        "unit": "archivos con nombres distintos",
+        "assertionBudgetSeconds": 10,
+        "scope": "Lote sintético local; el límite se verifica dentro del caso y no incluye el arranque del lanzador."
+      }
+    },
+    "rf14-local-file-collision.acceptance.test.ts": {
+      "id": "rf14-acceptance",
+      "requirementId": "RF-14",
+      "title": "Prevención de Colisiones de Archivos",
+      "requirement": "El sistema evita sobrescribir documentos existentes; ante nombres duplicados agrega sufijos como _v2, _v3, etc.",
+      "application": "web",
+      "category": "acceptance",
+      "categoryLabel": "Aceptación",
+      "file": "rf14-local-file-collision.acceptance.test.ts",
+      "scenario": "Tres versiones de `resolucion.pdf` con contenidos distintos; verifica nombres original, `_v2` y `_v3`, y lectura intacta de cada contenido.",
+      "preparation": "Se usa un repositorio local temporal con bytes sintéticos de nombres .pdf; estos casos no validan la estructura PDF.",
+      "checks": [
+        "aceptacion preserva las tres versiones con el mismo nombre"
+      ],
+      "importance": "Conservar una secuencia de versiones con contenidos independientes.",
+      "scope": "Verifica que almacenar un documento con un nombre existente produzca una nueva versión y conserve íntegros los documentos previos.",
+      "workload": null
+    },
+    "rf18-secure-viewer.unit.test.ts": {
+      "id": "rf18-unit",
+      "requirementId": "RF-18",
+      "title": "Visualización Web Segura de PDF Protegido",
+      "requirement": "Los usuarios WEB_VIEWER y los administradores autorizados pueden visualizar PDFs protegidos desde el SaaS sin que la contraseña documental sea expuesta al navegador. El servidor valida permisos y renderiza las páginas antes de entregarlas al cliente.",
+      "application": "web",
+      "category": "unit",
+      "categoryLabel": "Unitaria",
+      "file": "rf18-secure-viewer.unit.test.ts",
+      "scenario": "Usuarios WEB_VIEWER, DESKTOP_SCANNER y ADMIN; limita el visor por rol y conserva códigos HTTP de errores PDF.",
+      "preparation": "Se preparan PDFs reales protegidos con Ghostscript y un repositorio local; PDF.js/canvas renderizan, Prisma y sesión se simulan.",
+      "checks": [
+        "unitaria limita visor a WEB_VIEWER y ADMIN y conserva errores HTTP del renderizador"
+      ],
+      "importance": "Aplicar las reglas básicas de rol y conservar estados HTTP de errores PDF.",
+      "scope": "Cifrado Ghostscript, renderizado PDF.js/canvas y repositorio local reales. Prisma y sesión se simulan; no se automatiza el navegador ni el almacenamiento Drive.",
+      "workload": null
+    },
+    "rf18-secure-viewer.integration.test.ts": {
+      "id": "rf18-integration",
+      "requirementId": "RF-18",
+      "title": "Visualización Web Segura de PDF Protegido",
+      "requirement": "Los usuarios WEB_VIEWER y los administradores autorizados pueden visualizar PDFs protegidos desde el SaaS sin que la contraseña documental sea expuesta al navegador. El servidor valida permisos y renderiza las páginas antes de entregarlas al cliente.",
+      "application": "web",
+      "category": "integration",
+      "categoryLabel": "Integración",
+      "file": "rf18-secure-viewer.integration.test.ts",
+      "scenario": "PDF real protegido de dos páginas; sin clave o con clave errónea devuelve 403, recorre candidatos y genera dos PNG con la clave autorizada.",
+      "preparation": "Se preparan PDFs reales protegidos con Ghostscript y un repositorio local; PDF.js/canvas renderizan, Prisma y sesión se simulan.",
+      "checks": [
+        "integracion renderiza PDF protegido a PNG con clave autorizada y rechaza otras claves"
+      ],
+      "importance": "Verificar apertura autorizada y renderizado real de todas las páginas.",
+      "scope": "Cifrado Ghostscript, renderizado PDF.js/canvas y repositorio local reales. Prisma y sesión se simulan; no se automatiza el navegador ni el almacenamiento Drive.",
+      "workload": null
+    },
+    "rf18-secure-viewer.functional.test.ts": {
+      "id": "rf18-functional",
+      "requirementId": "RF-18",
+      "title": "Visualización Web Segura de PDF Protegido",
+      "requirement": "Los usuarios WEB_VIEWER y los administradores autorizados pueden visualizar PDFs protegidos desde el SaaS sin que la contraseña documental sea expuesta al navegador. El servidor valida permisos y renderiza las páginas antes de entregarlas al cliente.",
+      "application": "web",
+      "category": "functional",
+      "categoryLabel": "Funcional",
+      "file": "rf18-secure-viewer.functional.test.ts",
+      "scenario": "WEB_VIEWER accede a acta.pdf; el handler devuelve imágenes PNG, cabeceras privadas sin caché y DOCUMENT_VIEWED, sin contraseña en respuesta o auditoría.",
+      "preparation": "Se preparan PDFs reales protegidos con Ghostscript y un repositorio local; PDF.js/canvas renderizan, Prisma y sesión se simulan.",
+      "checks": [
+        "funcional entrega imagenes sin contrasena y registra visualizacion en servidor"
+      ],
+      "importance": "Entregar imágenes con caché restringida sin exponer la contraseña.",
+      "scope": "Cifrado Ghostscript, renderizado PDF.js/canvas y repositorio local reales. Prisma y sesión se simulan; no se automatiza el navegador ni el almacenamiento Drive.",
+      "workload": null
+    },
+    "rf18-secure-viewer.performance.test.ts": {
+      "id": "rf18-performance",
+      "requirementId": "RF-18",
+      "title": "Visualización Web Segura de PDF Protegido",
+      "requirement": "Los usuarios WEB_VIEWER y los administradores autorizados pueden visualizar PDFs protegidos desde el SaaS sin que la contraseña documental sea expuesta al navegador. El servidor valida permisos y renderiza las páginas antes de entregarlas al cliente.",
+      "application": "web",
+      "category": "performance",
+      "categoryLabel": "Rendimiento/estrés",
+      "file": "rf18-secure-viewer.performance.test.ts",
+      "scenario": "PDF protegido de cinco páginas; genera todas las imágenes numeradas en menos de 30 segundos.",
+      "preparation": "Se preparan PDFs reales protegidos con Ghostscript y un repositorio local; PDF.js/canvas renderizan, Prisma y sesión se simulan.",
+      "checks": [
+        "rendimiento renderiza cinco paginas protegidas completas en menos de treinta segundos"
+      ],
+      "importance": "Detectar páginas omitidas o demoras fuertes de renderizado.",
+      "scope": "Cifrado Ghostscript, renderizado PDF.js/canvas y repositorio local reales. Prisma y sesión se simulan; no se automatiza el navegador ni el almacenamiento Drive.",
+      "workload": {
+        "amount": 5,
+        "unit": "páginas",
+        "assertionBudgetSeconds": 30,
+        "scope": "Lote sintético local; el límite se verifica dentro del caso y no incluye el arranque del lanzador."
+      }
+    },
+    "rf18-secure-viewer.acceptance.test.ts": {
+      "id": "rf18-acceptance",
+      "requirementId": "RF-18",
+      "title": "Visualización Web Segura de PDF Protegido",
+      "requirement": "Los usuarios WEB_VIEWER y los administradores autorizados pueden visualizar PDFs protegidos desde el SaaS sin que la contraseña documental sea expuesta al navegador. El servidor valida permisos y renderiza las páginas antes de entregarlas al cliente.",
+      "application": "web",
+      "category": "acceptance",
+      "categoryLabel": "Aceptación",
+      "file": "rf18-secure-viewer.acceptance.test.ts",
+      "scenario": "Sin sesión, cuenta inactiva, DESKTOP_SCANNER, espacio ajeno o grant revocado deniega acceso; un grant autorizado y un ADMIN permiten visualizar sin recibir la clave.",
+      "preparation": "Se preparan PDFs reales protegidos con Ghostscript y un repositorio local; PDF.js/canvas renderizan, Prisma y sesión se simulan.",
+      "checks": [
+        "aceptacion impide ver PDF sin sesion, cuenta activa, espacio o permiso documental",
+        "aceptacion administrador autorizado puede visualizar sin recibir la clave"
+      ],
+      "importance": "Exigir autorización vigente sobre el espacio y sus credenciales documentales.",
+      "scope": "Cifrado Ghostscript, renderizado PDF.js/canvas y repositorio local reales. Prisma y sesión se simulan; no se automatiza el navegador ni el almacenamiento Drive.",
+      "workload": null
+    },
+    "rf19-web-authentication.unit.test.ts": {
+      "id": "rf19-unit",
+      "requirementId": "RF-19",
+      "title": "Autenticación Web Reforzada",
+      "requirement": "El inicio de sesión web exige CAPTCHA y, cuando corresponda por cuenta o política, un código temporal de Authenticator/TOTP.",
+      "application": "web",
+      "category": "unit",
+      "categoryLabel": "Unitaria",
+      "file": "rf19-web-authentication.unit.test.ts",
+      "scenario": "Servidor sin RECAPTCHA_SECRET_KEY, token ausente y códigos TOTP vacíos, cortos o no numéricos; rechaza sin hacer red.",
+      "preparation": "Se prepara una cuenta sintética y respuestas CAPTCHA simuladas; bcrypt y TOTP son reales y el reloj se fija donde corresponde.",
+      "checks": [
+        "unitaria rechaza CAPTCHA sin configurar y TOTP malformados"
+      ],
+      "importance": "Rechazar factores ausentes o malformados antes de usar servicios externos.",
+      "scope": "Se ejecuta authorize de NextAuth y bcrypt/TOTP reales; la respuesta HTTP de reCAPTCHA y Prisma se simulan. No se resuelve un CAPTCHA real ni se automatiza la pantalla de login.",
+      "workload": null
+    },
+    "rf19-web-authentication.integration.test.ts": {
+      "id": "rf19-integration",
+      "requirementId": "RF-19",
+      "title": "Autenticación Web Reforzada",
+      "requirement": "El inicio de sesión web exige CAPTCHA y, cuando corresponda por cuenta o política, un código temporal de Authenticator/TOTP.",
+      "application": "web",
+      "category": "integration",
+      "categoryLabel": "Integración",
+      "file": "rf19-web-authentication.integration.test.ts",
+      "scenario": "Verificador HTTP controlado; comprueba endpoint y cuerpo CAPTCHA. Con reloj fijo valida un TOTP real con espacios y rechaza otro emitido 120 segundos antes.",
+      "preparation": "Se prepara una cuenta sintética y respuestas CAPTCHA simuladas; bcrypt y TOTP son reales y el reloj se fija donde corresponde.",
+      "checks": [
+        "integracion envia CAPTCHA al verificador y valida TOTP real con reloj controlado"
+      ],
+      "importance": "Verificar el intercambio CAPTCHA y la vigencia temporal real del TOTP.",
+      "scope": "Se ejecuta authorize de NextAuth y bcrypt/TOTP reales; la respuesta HTTP de reCAPTCHA y Prisma se simulan. No se resuelve un CAPTCHA real ni se automatiza la pantalla de login.",
+      "workload": null
+    },
+    "rf19-web-authentication.functional.test.ts": {
+      "id": "rf19-functional",
+      "requirementId": "RF-19",
+      "title": "Autenticación Web Reforzada",
+      "requirement": "El inicio de sesión web exige CAPTCHA y, cuando corresponda por cuenta o política, un código temporal de Authenticator/TOTP.",
+      "application": "web",
+      "category": "functional",
+      "categoryLabel": "Funcional",
+      "file": "rf19-web-authentication.functional.test.ts",
+      "scenario": "Cuenta con 2FA activado; exige contraseña y TOTP válido después del CAPTCHA y devuelve identidad sin password ni twoFactorSecret.",
+      "preparation": "Se prepara una cuenta sintética y respuestas CAPTCHA simuladas; bcrypt y TOTP son reales y el reloj se fija donde corresponde.",
+      "checks": [
+        "funcional login exige CAPTCHA password y TOTP activado sin devolver secretos"
+      ],
+      "importance": "Exigir los factores configurados sin devolver secretos.",
+      "scope": "Se ejecuta authorize de NextAuth y bcrypt/TOTP reales; la respuesta HTTP de reCAPTCHA y Prisma se simulan. No se resuelve un CAPTCHA real ni se automatiza la pantalla de login.",
+      "workload": null
+    },
+    "rf19-web-authentication.performance.test.ts": {
+      "id": "rf19-performance",
+      "requirementId": "RF-19",
+      "title": "Autenticación Web Reforzada",
+      "requirement": "El inicio de sesión web exige CAPTCHA y, cuando corresponda por cuenta o política, un código temporal de Authenticator/TOTP.",
+      "application": "web",
+      "category": "performance",
+      "categoryLabel": "Rendimiento/estrés",
+      "file": "rf19-web-authentication.performance.test.ts",
+      "scenario": "Cien verificaciones TOTP reales con reloj fijo; todas válidas en menos de 5 segundos.",
+      "preparation": "Se prepara una cuenta sintética y respuestas CAPTCHA simuladas; bcrypt y TOTP son reales y el reloj se fija donde corresponde.",
+      "checks": [
+        "rendimiento valida cien codigos TOTP reales con tiempo fijo"
+      ],
+      "importance": "Detectar regresiones de velocidad del verificador TOTP.",
+      "scope": "Se ejecuta authorize de NextAuth y bcrypt/TOTP reales; la respuesta HTTP de reCAPTCHA y Prisma se simulan. No se resuelve un CAPTCHA real ni se automatiza la pantalla de login.",
+      "workload": {
+        "amount": 100,
+        "unit": "verificaciones TOTP",
+        "assertionBudgetSeconds": 5,
+        "scope": "Lote sintético local; el límite se verifica dentro del caso y no incluye el arranque del lanzador."
+      }
+    },
+    "rf19-web-authentication.acceptance.test.ts": {
+      "id": "rf19-acceptance",
+      "requirementId": "RF-19",
+      "title": "Autenticación Web Reforzada",
+      "requirement": "El inicio de sesión web exige CAPTCHA y, cuando corresponda por cuenta o política, un código temporal de Authenticator/TOTP.",
+      "application": "web",
+      "category": "acceptance",
+      "categoryLabel": "Aceptación",
+      "file": "rf19-web-authentication.acceptance.test.ts",
+      "scenario": "CAPTCHA inválido o fallo de red bloquean antes de consultar cuenta; AUTHENTICATOR_REQUIRED exige configuración, cuenta sin 2FA puede entrar si la política lo permite y cuenta desactivada no entra.",
+      "preparation": "Se prepara una cuenta sintética y respuestas CAPTCHA simuladas; bcrypt y TOTP son reales y el reloj se fija donde corresponde.",
+      "checks": [
+        "aceptacion CAPTCHA invalido falla antes de consultar cuenta y politica exige Authenticator"
+      ],
+      "importance": "No omitir CAPTCHA, política de Authenticator o estado de cuenta.",
+      "scope": "Se ejecuta authorize de NextAuth y bcrypt/TOTP reales; la respuesta HTTP de reCAPTCHA y Prisma se simulan. No se resuelve un CAPTCHA real ni se automatiza la pantalla de login.",
+      "workload": null
+    },
+    "rf20-secure-upload.unit.test.ts": {
+      "id": "rf20-unit",
+      "requirementId": "RF-20",
+      "title": "Carga Web Segura de PDF Protegido",
+      "requirement": "El administrador puede cargar PDFs desde el panel web y el sistema debe protegerlos mediante cifrado antes de almacenarlos en el repositorio autorizado.",
+      "application": "web",
+      "category": "unit",
+      "categoryLabel": "Unitaria",
+      "file": "rf20-secure-upload.unit.test.ts",
+      "scenario": "Credencial predeterminada, clave de otro espacio y usuario limitado sin grant; resuelve solo la clave autorizada.",
+      "preparation": "Se prepara un repositorio temporal y una sesión controlada; el cifrado Ghostscript y el renderizado PDF son reales.",
+      "checks": [
+        "unitaria elige clave base y rechaza claves o grants no autorizados"
+      ],
+      "importance": "Seleccionar únicamente una contraseña documental autorizada.",
+      "scope": "Handler, Ghostscript, PDF.js y almacenamiento local reales; Prisma y sesión se simulan. No se prueba la carga visual ni un repositorio Drive real.",
+      "workload": null
+    },
+    "rf20-secure-upload.integration.test.ts": {
+      "id": "rf20-integration",
+      "requirementId": "RF-20",
+      "title": "Carga Web Segura de PDF Protegido",
+      "requirement": "El administrador puede cargar PDFs desde el panel web y el sistema debe protegerlos mediante cifrado antes de almacenarlos en el repositorio autorizado.",
+      "application": "web",
+      "category": "integration",
+      "categoryLabel": "Integración",
+      "file": "rf20-secure-upload.integration.test.ts",
+      "scenario": "Cifra un PDF antes de escribirlo, lee los bytes del repositorio y verifica protección: no abre sin clave y renderiza con la clave autorizada.",
+      "preparation": "Se prepara un repositorio temporal y una sesión controlada; el cifrado Ghostscript y el renderizado PDF son reales.",
+      "checks": [
+        "integracion cifra bytes antes de persistir y solo abre con clave autorizada"
+      ],
+      "importance": "Verificar que los bytes almacenados queden protegidos antes de persistirlos.",
+      "scope": "Handler, Ghostscript, PDF.js y almacenamiento local reales; Prisma y sesión se simulan. No se prueba la carga visual ni un repositorio Drive real.",
+      "workload": null
+    },
+    "rf20-secure-upload.functional.test.ts": {
+      "id": "rf20-functional",
+      "requirementId": "RF-20",
+      "title": "Carga Web Segura de PDF Protegido",
+      "requirement": "El administrador puede cargar PDFs desde el panel web y el sistema debe protegerlos mediante cifrado antes de almacenarlos en el repositorio autorizado.",
+      "application": "web",
+      "category": "functional",
+      "categoryLabel": "Funcional",
+      "file": "rf20-secure-upload.functional.test.ts",
+      "scenario": "ADMIN envía formulario multipart con acta.pdf; devuelve 201, persiste PDF cifrado y DOCUMENT_UPLOADED_WEB sin exponer contraseña.",
+      "preparation": "Se prepara un repositorio temporal y una sesión controlada; el cifrado Ghostscript y el renderizado PDF son reales.",
+      "checks": [
+        "funcional ADMIN carga PDF cifrado al repositorio y audita sin exponer clave"
+      ],
+      "importance": "Integrar permisos, cifrado, almacenamiento y auditoría de la carga.",
+      "scope": "Handler, Ghostscript, PDF.js y almacenamiento local reales; Prisma y sesión se simulan. No se prueba la carga visual ni un repositorio Drive real.",
+      "workload": null
+    },
+    "rf20-secure-upload.performance.test.ts": {
+      "id": "rf20-performance",
+      "requirementId": "RF-20",
+      "title": "Carga Web Segura de PDF Protegido",
+      "requirement": "El administrador puede cargar PDFs desde el panel web y el sistema debe protegerlos mediante cifrado antes de almacenarlos en el repositorio autorizado.",
+      "application": "web",
+      "category": "performance",
+      "categoryLabel": "Rendimiento/estrés",
+      "file": "rf20-secure-upload.performance.test.ts",
+      "scenario": "Cinco cargas consecutivas del mismo nombre; conserva cinco archivos cifrados distintos y cinco auditorías en menos de 30 segundos.",
+      "preparation": "Se prepara un repositorio temporal y una sesión controlada; el cifrado Ghostscript y el renderizado PDF son reales.",
+      "checks": [
+        "rendimiento carga cinco versiones cifradas conservando cada PDF"
+      ],
+      "importance": "Conservar todas las cargas al repetir el nombre del documento.",
+      "scope": "Handler, Ghostscript, PDF.js y almacenamiento local reales; Prisma y sesión se simulan. No se prueba la carga visual ni un repositorio Drive real.",
+      "workload": {
+        "amount": 5,
+        "unit": "cargas",
+        "assertionBudgetSeconds": 30,
+        "scope": "Lote sintético local; el límite se verifica dentro del caso y no incluye el arranque del lanzador."
+      }
+    },
+    "rf20-secure-upload.acceptance.test.ts": {
+      "id": "rf20-acceptance",
+      "requirementId": "RF-20",
+      "title": "Carga Web Segura de PDF Protegido",
+      "requirement": "El administrador puede cargar PDFs desde el panel web y el sistema debe protegerlos mediante cifrado antes de almacenarlos en el repositorio autorizado.",
+      "application": "web",
+      "category": "acceptance",
+      "categoryLabel": "Aceptación",
+      "file": "rf20-secure-upload.acceptance.test.ts",
+      "scenario": "Cuenta anónima, WEB_VIEWER, cuenta inactiva, bytes que no son PDF, espacio no autorizado y espacio sin clave; rechaza sin almacenar archivos ni auditar éxito.",
+      "preparation": "Se prepara un repositorio temporal y una sesión controlada; el cifrado Ghostscript y el renderizado PDF son reales.",
+      "checks": [
+        "aceptacion rechaza carga anonima, visor, PDF invalido y espacio sin clave sin almacenar"
+      ],
+      "importance": "Rechazar solicitudes no autorizadas o sin protección sin almacenar archivos.",
+      "scope": "Handler, Ghostscript, PDF.js y almacenamiento local reales; Prisma y sesión se simulan. No se prueba la carga visual ni un repositorio Drive real.",
+      "workload": null
+    }
+  }
+}

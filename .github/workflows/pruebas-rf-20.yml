@@ -1,0 +1,93 @@
+name: "Pruebas automatizadas — RF-20 Carga Web Segura de PDF Protegido"
+
+on:
+  push:
+    paths:
+      - "src/**"
+      - "tests/rf-context.json"
+      - "docs/pruebas/RF-20.md"
+      - ".github/workflows/pruebas-rf-20.yml"
+      - "tests/rf20-*.ts"
+      - "tests/rf-web.fixtures.ts"
+      - "tests/run-single-test.mjs"
+      - "tests/reporting/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.json"
+  pull_request:
+    paths:
+      - "src/**"
+      - "tests/rf-context.json"
+      - "docs/pruebas/RF-20.md"
+      - ".github/workflows/pruebas-rf-20.yml"
+      - "tests/rf20-*.ts"
+      - "tests/rf-web.fixtures.ts"
+      - "tests/run-single-test.mjs"
+      - "tests/reporting/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas-rf-20:
+    name: RF-20 — ${{ matrix.categoria }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: unit
+            categoria: Unitaria
+            archivo: rf20-secure-upload.unit.test.ts
+          - id: integration
+            categoria: Integración
+            archivo: rf20-secure-upload.integration.test.ts
+          - id: functional
+            categoria: Funcional
+            archivo: rf20-secure-upload.functional.test.ts
+          - id: performance
+            categoria: Rendimiento/estrés
+            archivo: rf20-secure-upload.performance.test.ts
+          - id: acceptance
+            categoria: Aceptación
+            archivo: rf20-secure-upload.acceptance.test.ts
+    steps:
+      - name: Obtener el código
+        uses: actions/checkout@v4
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Instalar dependencias
+        run: npm ci
+      - name: Preparar medición de recursos y PDF
+        run: sudo apt-get update && sudo apt-get install -y time ghostscript
+      - name: Ejecutar una categoría con contexto y métricas
+        run: npm test -- tests/${{ matrix.archivo }}
+      - name: Validar estilo de las pruebas
+        run: npx eslint tests/${{ matrix.archivo }} tests/run-single-test.mjs tests/reporting/*.mjs
+      - name: Publicar resumen de esta categoría
+        if: always()
+        shell: bash
+        run: |
+          report="test-results/rf20-${{ matrix.id }}.md"
+          if [ -f "$report" ]; then
+            cat "$report" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### RF-20 — ${{ matrix.categoria }}" >> "$GITHUB_STEP_SUMMARY"
+            echo "No se generó reporte. Revisa los pasos de preparación o la cancelación del trabajo." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Guardar métricas, JUnit y salida de esta categoría
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-rf20-${{ matrix.id }}-intento-${{ github.run_attempt }}
+          path: test-results/rf20-${{ matrix.id }}.*
+          retention-days: 14
+          if-no-files-found: warn

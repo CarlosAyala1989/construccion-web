@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test tests/*.test.ts",
+    "test": "node tests/run-single-test.mjs",
     "postinstall": "prisma generate"
   },
   "dependencies": {

@@ -1,0 +1,26 @@
+name: "Pruebas del lanzador y sus reportes"
+
+on:
+  push:
+    paths: ["tests/run-single-test.mjs", "tests/reporting/**", "tests/rf-context.json", "package*.json", ".github/workflows/pruebas-reportes.yml"]
+  pull_request:
+    paths: ["tests/run-single-test.mjs", "tests/reporting/**", "tests/rf-context.json", "package*.json", ".github/workflows/pruebas-reportes.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validar-reportes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: sudo apt-get update && sudo apt-get install -y time
+      - name: Comprobar errores reales, aislamiento y archivos de reporte
+        run: node --test tests/reporting/report.test.mjs

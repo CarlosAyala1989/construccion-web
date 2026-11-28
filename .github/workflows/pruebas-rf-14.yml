@@ -1,15 +1,33 @@
 # Flujo de integración continua para pruebas rf 14.
-name: "Pruebas automatizadas — RF-14 Prevención de colisiones"
+name: "Pruebas automatizadas — RF-14 Prevención de Colisiones de Archivos"
 
 on:
   push:
-  pull_request:
     paths:
-      - "src/lib/document-storage.ts"
-      - "tests/rf14-local-file-collision.test.ts"
+      - "src/**"
+      - "tests/rf-context.json"
       - "docs/pruebas/RF-14.md"
       - ".github/workflows/pruebas-rf-14.yml"
+      - "tests/rf14-*.ts"
+      - "tests/rf-web.fixtures.ts"
+      - "tests/run-single-test.mjs"
+      - "tests/reporting/**"
       - "package.json"
+      - "package-lock.json"
+      - "tsconfig.json"
+  pull_request:
+    paths:
+      - "src/**"
+      - "tests/rf-context.json"
+      - "docs/pruebas/RF-14.md"
+      - ".github/workflows/pruebas-rf-14.yml"
+      - "tests/rf14-*.ts"
+      - "tests/rf-web.fixtures.ts"
+      - "tests/run-single-test.mjs"
+      - "tests/reporting/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.json"
   workflow_dispatch:
 
 permissions:
@@ -17,8 +35,28 @@ permissions:
 
 jobs:
   pruebas-rf-14:
-    name: Verificación automatizada RF-14
+    name: RF-14 — ${{ matrix.categoria }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: unit
+            categoria: Unitaria
+            archivo: rf14-local-file-collision.unit.test.ts
+          - id: integration
+            categoria: Integración
+            archivo: rf14-local-file-collision.integration.test.ts
+          - id: functional
+            categoria: Funcional
+            archivo: rf14-local-file-collision.functional.test.ts
+          - id: performance
+            categoria: Rendimiento/estrés
+            archivo: rf14-local-file-collision.performance.test.ts
+          - id: acceptance
+            categoria: Aceptación
+            archivo: rf14-local-file-collision.acceptance.test.ts
     steps:
       - name: Obtener el código
         uses: actions/checkout@v4
@@ -29,13 +67,28 @@ jobs:
           cache: npm
       - name: Instalar dependencias
         run: npm ci
-      - name: Ejecutar pruebas RF-14
-        run: npx tsx --test tests/rf14-local-file-collision.test.ts
-      - name: Validar estilo de los archivos implicados
-        run: npx eslint src/lib/document-storage.ts tests/rf14-local-file-collision.test.ts
-      - name: Registrar resultado en el resumen
+      - name: Preparar medición de recursos
+        run: sudo apt-get update && sudo apt-get install -y time
+      - name: Ejecutar una categoría con contexto y métricas
+        run: npm test -- tests/${{ matrix.archivo }}
+      - name: Validar estilo de las pruebas
+        run: npx eslint tests/${{ matrix.archivo }} tests/run-single-test.mjs tests/reporting/*.mjs
+      - name: Publicar resumen de esta categoría
         if: always()
+        shell: bash
         run: |
-          echo "### RF-14 — Prevención de colisiones de archivos" >> "$GITHUB_STEP_SUMMARY"
-          echo "Categorías: unitaria, integración, funcional, rendimiento/estrés y aceptación automatizada." >> "$GITHUB_STEP_SUMMARY"
-          echo "Resultado del trabajo: **${{ job.status }}**" >> "$GITHUB_STEP_SUMMARY"
+          report="test-results/rf14-${{ matrix.id }}.md"
+          if [ -f "$report" ]; then
+            cat "$report" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### RF-14 — ${{ matrix.categoria }}" >> "$GITHUB_STEP_SUMMARY"
+            echo "No se generó reporte. Revisa los pasos de preparación o la cancelación del trabajo." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Guardar métricas, JUnit y salida de esta categoría
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-rf14-${{ matrix.id }}-intento-${{ github.run_attempt }}
+          path: test-results/rf14-${{ matrix.id }}.*
+          retention-days: 14
+          if-no-files-found: warn
