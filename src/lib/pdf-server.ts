@@ -233,7 +233,8 @@ function esContrasenaPdfTransportable(contrasena: string) {
 // servicio exponen la contraseña en el comando o en archivos de opciones.
 function ejecutarQpdf(argumentos: string[], codigoAdicional?: number) {
   return new Promise<number>((resolve, reject) => {
-    const proceso = execFile(QPDF_BIN, ["@-"], {
+    // El ejecutable pertenece al entorno de ejecución, fuera del bundle.
+    const proceso = execFile(/* turbopackIgnore: true */ QPDF_BIN, ["@-"], {
       timeout: TIEMPO_ESPERA_GHOSTSCRIPT_MS,
       maxBuffer: MAXIMO_BUFFER_GHOSTSCRIPT_BYTES,
       windowsHide: true,
