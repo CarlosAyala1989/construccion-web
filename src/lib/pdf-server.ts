@@ -2,7 +2,7 @@
  * Utilidades compartidas de PDF server para servicios de la aplicación documental.
  */
 import { execFile } from "child_process";
-import { randomUUID } from "crypto";
+import { randomBytes, randomUUID } from "crypto";
 import { mkdtemp, readFile, rm, writeFile } from "fs/promises";
 import os from "os";
 import path from "path";
@@ -11,16 +11,14 @@ import { promisify } from "util";
 import type { ContrasenaCandidata } from "@/lib/document-access";
 
 const execFileAsync = promisify(execFile);
-const GHOSTSCRIPT_BIN = process.env.GHOSTSCRIPT_BIN || "gs";
+const GHOSTSCRIPT_BIN = process.env.GHOSTSCRIPT_BIN || (process.platform === "win32" ? "gswin64c.exe" : "gs");
+const QPDF_BIN = process.env.QPDF_BIN || "qpdf";
 const ESCALA_RENDERIZADO_PDF = Number(process.env.ESCALA_RENDERIZADO_PDF || "1.5");
 const MAXIMO_PAGINAS_RENDERIZADO_PDF = Number(process.env.MAXIMO_PAGINAS_RENDERIZADO_PDF || "60");
 const TIEMPO_ESPERA_GHOSTSCRIPT_MS = 120_000;
 const MAXIMO_BUFFER_GHOSTSCRIPT_BYTES = 1024 * 1024;
-const REVISION_CIFRADO_PDF = 3;
-const LONGITUD_CLAVE_CIFRADO_PDF_BITS = 128;
 const NIVEL_COMPATIBILIDAD_SALIDA_PDF = "1.4";
-const NIVEL_COMPATIBILIDAD_VISTA_PDF = "1.7";
-const PERMISOS_SOLO_LECTURA_PDF = -4;
+const LONGITUD_MAXIMA_CONTRASENA_PDF_BYTES = 127;
 const PRIMER_NUMERO_PAGINA_PDF = 1;
 const CODIGO_CONTRASENA_PDF_INVALIDA = 1;
 const CODIGO_CONTRASENA_PDF_REQUERIDA = 2;
@@ -125,7 +123,13 @@ export async function renderizarImagenesPdfParaVisualizacion(
 
 // RF-20 — Cifra el PDF temporalmente y devuelve su contenido para almacenamiento.
 export async function cifrarPdfParaAlmacenamiento(pdfBuffer: Buffer, password: string) {
-  if (!password) return pdfBuffer;
+  if (!password || !esContrasenaPdfTransportable(password)) {
+    throw new ErrorProcesamientoPdf(
+      "La contraseña PDF debe tener entre 1 y 127 bytes UTF-8 y no contener saltos de línea ni NUL.",
+      HTTP_ENTIDAD_NO_PROCESABLE,
+      "pdf_invalid_encryption_password"
+    );
+  }
 
   const tempDir = await mkdtemp(path.join(os.tmpdir(), "gobernanza-pdf-"));
 
@@ -134,28 +138,26 @@ export async function cifrarPdfParaAlmacenamiento(pdfBuffer: Buffer, password: s
     const outputPath = path.join(tempDir, `${randomUUID()}.pdf`);
     await writeFile(inputPath, pdfBuffer);
 
-    await execFileAsync(
-      GHOSTSCRIPT_BIN,
-      [
-        "-q",
-        "-dNOPAUSE",
-        "-dBATCH",
-        "-dSAFER",
-        "-sDEVICE=pdfwrite",
-        `-dCompatibilityLevel=${NIVEL_COMPATIBILIDAD_SALIDA_PDF}`,
-        "-dPDFSETTINGS=/prepress",
-        `-dEncryptionR=${REVISION_CIFRADO_PDF}`,
-        `-dKeyLength=${LONGITUD_CLAVE_CIFRADO_PDF_BITS}`,
-        `-dPermissions=${PERMISOS_SOLO_LECTURA_PDF}`,
-        `-sOwnerPassword=${password}`,
-        `-sUserPassword=${password}`,
-        `-sOutputFile=${outputPath}`,
-        inputPath,
-      ],
-      { timeout: TIEMPO_ESPERA_GHOSTSCRIPT_MS, maxBuffer: MAXIMO_BUFFER_GHOSTSCRIPT_BYTES }
-    );
-
-    return readFile(outputPath);
+    if (await ejecutarQpdf(["--is-encrypted", inputPath], 2) === 0) {
+      throw new ErrorProcesamientoPdf(
+        "La carga requiere un PDF de origen sin cifrar.",
+        HTTP_ENTIDAD_NO_PROCESABLE,
+        "pdf_input_already_encrypted"
+      );
+    }
+    await ejecutarQpdf([
+      inputPath,
+      outputPath,
+      "--encrypt",
+      `--user-password=${password}`,
+      `--owner-password=${randomBytes(32).toString("base64url")}`,
+      "--bits=256",
+      "--print=low",
+      "--modify=none",
+      "--extract=n",
+      "--",
+    ]);
+    return await readFile(outputPath);
   } finally {
     await rm(tempDir, { recursive: true, force: true });
   }
@@ -169,6 +171,11 @@ export async function comprimirPdfParaAlmacenamiento(pdfBuffer: Buffer) {
     const inputPath = path.join(tempDir, `${randomUUID()}.pdf`);
     const outputPath = path.join(tempDir, `${randomUUID()}.pdf`);
     await writeFile(inputPath, pdfBuffer);
+
+    // La compresión previa no debe quitar el cifrado de un PDF de origen.
+    if (await ejecutarQpdf(["--is-encrypted", inputPath], 2) === 0) {
+      return { buffer: pdfBuffer, compressed: false };
+    }
 
     await execFileAsync(
       GHOSTSCRIPT_BIN,
@@ -190,42 +197,66 @@ export async function comprimirPdfParaAlmacenamiento(pdfBuffer: Buffer) {
     return compressed.byteLength < pdfBuffer.byteLength
       ? { buffer: compressed, compressed: true }
       : { buffer: pdfBuffer, compressed: false };
-  } catch (error) {
+  } catch {
     // La compresión es opcional; el cifrado y la carga pueden continuar con el
     // PDF original si Ghostscript no logra reducir este archivo.
-    console.warn("No se pudo comprimir el PDF; se conservará el original.", error);
+    console.warn("No se pudo comprimir el PDF; se conservará el original.");
     return { buffer: pdfBuffer, compressed: false };
   } finally {
     await rm(tempDir, { recursive: true, force: true });
   }
 }
 
-// RF-18 — Devuelve null cuando Ghostscript no puede abrir el PDF con esa clave.
+// RF-18 — Devuelve null cuando el PDF no se puede abrir con esa clave.
 async function intentarReescribirPdf(inputPath: string, tempDir: string, password: string | null) {
   const outputPath = path.join(tempDir, `${randomUUID()}.pdf`);
-  const args = [
-    "-q",
-    "-dNOPAUSE",
-    "-dBATCH",
-    "-dSAFER",
-    "-sDEVICE=pdfwrite",
-    `-dCompatibilityLevel=${NIVEL_COMPATIBILIDAD_VISTA_PDF}`,
-    `-sOutputFile=${outputPath}`,
-  ];
-
-  if (password) args.push(`-sPDFPassword=${password}`);
-  args.push(inputPath);
+  if (password && !esContrasenaPdfTransportable(password)) return null;
+  const args = ["--decrypt", inputPath, outputPath];
+  if (password) args.unshift(`--password=${password}`);
 
   try {
-    await execFileAsync(GHOSTSCRIPT_BIN, args, {
-      timeout: TIEMPO_ESPERA_GHOSTSCRIPT_MS,
-      maxBuffer: MAXIMO_BUFFER_GHOSTSCRIPT_BYTES,
-    });
+    await ejecutarQpdf(args);
     return await readFile(outputPath);
-  } catch (error) {
-    console.debug("No se pudo reescribir el PDF con una contraseña candidata.", error);
+  } catch {
     return null;
   }
+}
+
+function esContrasenaPdfTransportable(contrasena: string) {
+  const bytes = Buffer.from(contrasena, "utf8");
+  return bytes.length <= LONGITUD_MAXIMA_CONTRASENA_PDF_BYTES &&
+    bytes.toString("utf8") === contrasena &&
+    !/[\0\r\n]/.test(contrasena);
+}
+
+// @- lee un argumento por línea de stdin. El proceso ni los errores del
+// servicio exponen la contraseña en el comando o en archivos de opciones.
+function ejecutarQpdf(argumentos: string[], codigoAdicional?: number) {
+  return new Promise<number>((resolve, reject) => {
+    const proceso = execFile(QPDF_BIN, ["@-"], {
+      timeout: TIEMPO_ESPERA_GHOSTSCRIPT_MS,
+      maxBuffer: MAXIMO_BUFFER_GHOSTSCRIPT_BYTES,
+      windowsHide: true,
+    }, (error) => {
+      if (!error) return resolve(0);
+      if (codigoAdicional !== undefined && error.code === codigoAdicional) return resolve(codigoAdicional);
+      if (error.code === "ENOENT") {
+        return reject(new ErrorProcesamientoPdf(
+          "El motor de protección PDF no está disponible.",
+          503,
+          "pdf_encryption_unavailable"
+        ));
+      }
+      return reject(new ErrorProcesamientoPdf(
+        "No se pudo procesar el PDF con el motor de protección.",
+        HTTP_ENTIDAD_NO_PROCESABLE,
+        "pdf_encryption_failed"
+      ));
+    });
+    // Si el binario falta o cierra temprano, el callback informa el fallo.
+    proceso.stdin?.on("error", () => {});
+    proceso.stdin?.end(argumentos.join("\n") + "\n", "utf8");
+  });
 }
 
 // RF-18 — Renderiza todas las páginas dentro del límite y convierte errores a un resultado controlado.
@@ -247,9 +278,8 @@ async function intentarRenderizarPdfAImagenes(pdfBuffer: Buffer, password: strin
       standardFontDataUrl: STANDARD_FONT_DATA_URL,
     });
 
-    const pdf = await loadingTask.promise;
-
     try {
+      const pdf = await loadingTask.promise;
       if (pdf.numPages > MAXIMO_PAGINAS_RENDERIZADO_PDF) {
         throw new ErrorProcesamientoPdf(
           `El PDF tiene ${pdf.numPages} páginas. El visor web admite hasta ${MAXIMO_PAGINAS_RENDERIZADO_PDF}.`,

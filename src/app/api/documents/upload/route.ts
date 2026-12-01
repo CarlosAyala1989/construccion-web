@@ -7,7 +7,7 @@ import { opcionesAutenticacion } from "@/lib/auth";
 import { obtenerCredencialCargaUsuario, obtenerEspacioTrabajoAutorizado, obtenerUsuarioActivoSolicitud } from "@/lib/document-access";
 import { escribirPdfLocal, obtenerProveedorEspacioTrabajo, sanitizarNombreArchivoPdf } from "@/lib/document-storage";
 import { DRIVE_FOLDER_MIME_TYPE, obtenerTokenAccesoDrive, obtenerMetadatosArchivoDrive, obtenerEstadoErrorGoogleDrive, estaElementoDriveEnCarpeta, subirPdfDrive } from "@/lib/google-drive";
-import { cifrarPdfParaAlmacenamiento, comprimirPdfParaAlmacenamiento } from "@/lib/pdf-server";
+import { cifrarPdfParaAlmacenamiento, comprimirPdfParaAlmacenamiento, obtenerEstadoErrorProcesamientoPdf } from "@/lib/pdf-server";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -113,7 +113,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Error al subir documento" },
-      { status: obtenerEstadoErrorGoogleDrive(error) }
+      { status: obtenerEstadoErrorGoogleDrive(error, obtenerEstadoErrorProcesamientoPdf(error)) }
     );
   }
 }
