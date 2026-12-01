@@ -63,9 +63,9 @@ export class ErrorProcesamientoPdf extends Error {
 // RF-18 — Devuelve el código HTTP asociado al error de procesamiento PDF.
 export function obtenerEstadoErrorProcesamientoPdf(
   error: unknown,
-  fallbackStatus = HTTP_ERROR_INTERNO_SERVIDOR
+  estadoAlternativo = HTTP_ERROR_INTERNO_SERVIDOR
 ) {
-  return error instanceof ErrorProcesamientoPdf ? error.status : fallbackStatus;
+  return error instanceof ErrorProcesamientoPdf ? error.status : estadoAlternativo;
 }
 
 // RF-18 — Prueba contraseñas autorizadas y garantiza la limpieza de temporales.

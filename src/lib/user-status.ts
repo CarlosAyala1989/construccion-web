@@ -57,26 +57,26 @@ export class ErrorEstadoCuenta extends Error {
 }
 
 /** Comprueba record en usuario estado. */
-function esRegistro(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+function esRegistro(valor: unknown): valor is Record<string, unknown> {
+  return typeof valor === "object" && valor !== null && !Array.isArray(valor);
 }
 
 /** Interpreta cuenta estado payload en usuario estado. */
-export function interpretarSolicitudEstadoCuenta(input: unknown): ResultadoInterpretacionEstadoCuenta {
-  if (!esRegistro(input)) {
+export function interpretarSolicitudEstadoCuenta(entrada: unknown): ResultadoInterpretacionEstadoCuenta {
+  if (!esRegistro(entrada)) {
     return { ok: false, error: "El cuerpo de la solicitud no es válido." };
   }
 
-  const unexpectedFields = Object.keys(input).filter(field => field !== "isActive");
+  const unexpectedFields = Object.keys(entrada).filter(field => field !== "isActive");
   if (unexpectedFields.length > 0) {
     return { ok: false, error: "La actualización de estado solo admite el campo isActive." };
   }
 
-  if (typeof input.isActive !== "boolean") {
+  if (typeof entrada.isActive !== "boolean") {
     return { ok: false, error: "isActive debe ser un valor booleano." };
   }
 
-  return { ok: true, value: { isActive: input.isActive } };
+  return { ok: true, value: { isActive: entrada.isActive } };
 }
 
 /**

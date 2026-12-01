@@ -9,13 +9,13 @@ import { cifrarCampoSecreto, descifrarCampoSecreto } from "@/lib/mysql-secrets";
 export const runtime = "nodejs";
 
 /** Gestiona admin sesión en el contexto de users/[id]/authenticator. */
-async function requireAdminSession() {
+async function exigirSesionAdministrativa() {
   return obtenerSesionAdministrador();
 }
 
 /** Resuelve la petición HTTP POST de users/[id]/authenticator y devuelve el resultado o error correspondiente. */
 export async function POST(_request: Request, props: { params: Promise<{ id: string }> }) {
-  const session = await requireAdminSession();
+  const session = await exigirSesionAdministrativa();
 
   if (!session) {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
@@ -77,7 +77,7 @@ export async function POST(_request: Request, props: { params: Promise<{ id: str
 
 /** Resuelve la petición HTTP PATCH de users/[id]/authenticator y devuelve el resultado o error correspondiente. */
 export async function PATCH(request: Request, props: { params: Promise<{ id: string }> }) {
-  const session = await requireAdminSession();
+  const session = await exigirSesionAdministrativa();
 
   if (!session) {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
@@ -139,7 +139,7 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
 
 /** Resuelve la petición HTTP DELETE de users/[id]/authenticator y devuelve el resultado o error correspondiente. */
 export async function DELETE(_request: Request, props: { params: Promise<{ id: string }> }) {
-  const session = await requireAdminSession();
+  const session = await exigirSesionAdministrativa();
 
   if (!session) {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });

@@ -55,8 +55,8 @@ export class ErrorGoogleDrive extends Error {
 }
 
 /** Obtiene Google Drive error estado dentro de Google Drive. */
-export function obtenerEstadoErrorGoogleDrive(error: unknown, fallbackStatus = 500) {
-  return error instanceof ErrorGoogleDrive ? error.status : fallbackStatus;
+export function obtenerEstadoErrorGoogleDrive(error: unknown, estadoAlternativo = 500) {
+  return error instanceof ErrorGoogleDrive ? error.status : estadoAlternativo;
 }
 
 /** Obtiene Drive acceso token dentro de Google Drive. */
@@ -285,13 +285,13 @@ async function evitarColisionNombreDrive(folderId: string, fileName: string, acc
 }
 
 /** Calcula SHA-256 dentro de Google Drive. */
-export function calcularSha256(fileBuffer: Buffer) {
-  return createHash("sha256").update(fileBuffer).digest("hex");
+export function calcularSha256(contenidoArchivo: Buffer) {
+  return createHash("sha256").update(contenidoArchivo).digest("hex");
 }
 
 /** Verifica Drive archivo SHA-256 dentro de Google Drive. */
-export function verificarSha256ArchivoDrive(fileBuffer: Buffer, expectedSha256?: string) {
-  if (!expectedSha256) {
+export function verificarSha256ArchivoDrive(contenidoArchivo: Buffer, sha256Esperado?: string) {
+  if (!sha256Esperado) {
     throw new ErrorGoogleDrive(
       "No se puede verificar la integridad del archivo porque no tiene una huella SHA-256 registrada.",
       409,
@@ -299,7 +299,7 @@ export function verificarSha256ArchivoDrive(fileBuffer: Buffer, expectedSha256?:
     );
   }
 
-  const normalizedExpected = expectedSha256.toLowerCase();
+  const normalizedExpected = sha256Esperado.toLowerCase();
   if (!/^[a-f0-9]{64}$/.test(normalizedExpected)) {
     throw new ErrorGoogleDrive(
       "La huella SHA-256 registrada no es válida. El archivo no puede abrirse de forma segura.",
@@ -308,7 +308,7 @@ export function verificarSha256ArchivoDrive(fileBuffer: Buffer, expectedSha256?:
     );
   }
 
-  const actualSha256 = calcularSha256(fileBuffer);
+  const actualSha256 = calcularSha256(contenidoArchivo);
   const matches = timingSafeEqual(
     Buffer.from(actualSha256, "hex"),
     Buffer.from(normalizedExpected, "hex")
@@ -374,7 +374,7 @@ export async function subirPdfDriveReanudable(folderId: string, fileName: string
     appProperties: { [DRIVE_SHA256_PROPERTY]: sha256 },
   };
 
-  let uploadUrl = await iniciarSesionDriveReanudable(metadata, pdfBuffer.byteLength, accessToken);
+  let urlCarga = await iniciarSesionDriveReanudable(metadata, pdfBuffer.byteLength, accessToken);
   let offset = 0;
   let recoveryAttempts = 0;
   let restartedExpiredSession = false;
@@ -384,7 +384,7 @@ export async function subirPdfDriveReanudable(folderId: string, fileName: string
     const chunk = pdfBuffer.subarray(offset, endExclusive);
     let response: Response | null = null;
     try {
-      response = await fetch(uploadUrl, {
+      response = await fetch(urlCarga, {
         method: "PUT",
         headers: {
           "Content-Type": "application/pdf",
@@ -420,7 +420,7 @@ export async function subirPdfDriveReanudable(folderId: string, fileName: string
       if (restartedExpiredSession) {
         throw new ErrorGoogleDrive("La sesión reanudable de Google Drive caducó nuevamente.", 502, "resumable_session_expired");
       }
-      uploadUrl = await iniciarSesionDriveReanudable(metadata, pdfBuffer.byteLength, accessToken);
+      urlCarga = await iniciarSesionDriveReanudable(metadata, pdfBuffer.byteLength, accessToken);
       offset = 0;
       restartedExpiredSession = true;
       continue;
@@ -431,13 +431,13 @@ export async function subirPdfDriveReanudable(folderId: string, fileName: string
       throw new ErrorGoogleDrive("La carga reanudable excedió los intentos de recuperación.", 502, "resumable_retries_exhausted");
     }
 
-    const status = await consultarSesionDriveReanudable(uploadUrl, pdfBuffer.byteLength);
+    const status = await consultarSesionDriveReanudable(urlCarga, pdfBuffer.byteLength);
     if (status.completed) return status.completed;
     if (status.expired) {
       if (restartedExpiredSession) {
         throw new ErrorGoogleDrive("La sesión reanudable de Google Drive caducó nuevamente.", 502, "resumable_session_expired");
       }
-      uploadUrl = await iniciarSesionDriveReanudable(metadata, pdfBuffer.byteLength, accessToken);
+      urlCarga = await iniciarSesionDriveReanudable(metadata, pdfBuffer.byteLength, accessToken);
       offset = 0;
       restartedExpiredSession = true;
       continue;
@@ -453,7 +453,7 @@ export async function subirPdfDriveReanudable(folderId: string, fileName: string
 
 async function iniciarSesionDriveReanudable(
   metadata: Record<string, unknown>,
-  fileSize: number,
+  tamanoArchivo: number,
   accessToken: string
 ) {
   const initResponse = await fetch(`${GOOGLE_UPLOAD_URL}?uploadType=resumable&supportsAllDrives=true`, {
@@ -462,7 +462,7 @@ async function iniciarSesionDriveReanudable(
       Authorization: `Bearer ${accessToken}`,
       "Content-Type": "application/json; charset=UTF-8",
       "X-Upload-Content-Type": "application/pdf",
-      "X-Upload-Content-Length": String(fileSize),
+      "X-Upload-Content-Length": String(tamanoArchivo),
     },
     body: JSON.stringify(metadata),
     signal: AbortSignal.timeout(DRIVE_REQUEST_TIMEOUT_MS),
@@ -477,20 +477,20 @@ async function iniciarSesionDriveReanudable(
     );
   }
 
-  const uploadUrl = initResponse.headers.get("Location");
-  if (!uploadUrl) {
+  const urlCarga = initResponse.headers.get("Location");
+  if (!urlCarga) {
     throw new Error("Google Drive no devolvió URL de subida.");
   }
-  return uploadUrl;
+  return urlCarga;
 }
 
-async function consultarSesionDriveReanudable(uploadUrl: string, fileSize: number) {
+async function consultarSesionDriveReanudable(urlCarga: string, tamanoArchivo: number) {
   try {
-    const response = await fetch(uploadUrl, {
+    const response = await fetch(urlCarga, {
       method: "PUT",
       headers: {
         "Content-Length": "0",
-        "Content-Range": `bytes */${fileSize}`,
+        "Content-Range": `bytes */${tamanoArchivo}`,
       },
       body: new Uint8Array(),
       signal: AbortSignal.timeout(DRIVE_REQUEST_TIMEOUT_MS),
@@ -499,7 +499,7 @@ async function consultarSesionDriveReanudable(uploadUrl: string, fileSize: numbe
       return { completed: await response.json() as { id: string; name: string } };
     }
     if (response.status === 308) {
-      return { offset: obtenerOffsetConfirmadoDrive(response, fileSize) };
+      return { offset: obtenerOffsetConfirmadoDrive(response, tamanoArchivo) };
     }
     if (response.status === 404 || response.status === 410) return { expired: true };
     return {};
@@ -508,10 +508,10 @@ async function consultarSesionDriveReanudable(uploadUrl: string, fileSize: numbe
   }
 }
 
-function obtenerOffsetConfirmadoDrive(response: Response, fileSize: number) {
+function obtenerOffsetConfirmadoDrive(response: Response, tamanoArchivo: number) {
   const match = /^bytes=0-(\d+)$/.exec(response.headers.get("Range") || "");
   if (!match) return 0;
-  return Math.min(Number(match[1]) + 1, fileSize);
+  return Math.min(Number(match[1]) + 1, tamanoArchivo);
 }
 
 /** Obtiene Google credenciales dentro de Google Drive. */
